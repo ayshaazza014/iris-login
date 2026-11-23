@@ -853,6 +853,86 @@ def staff_dashboard(request):
 
 
 @login_required(login_url='staff_login')
+def staff_fees(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+    from .fees import build_semester_rows, format_inr, load_fee_config
+
+    config = load_fee_config()
+    per_semester = int(config.get('perSemester', 100000))
+    students = IrisUser.objects.filter(is_staff=False, is_superuser=False).order_by('display_name', 'username')
+
+    semester_filter = (request.GET.get('semester') or '').strip()
+    status_filter = (request.GET.get('status') or '').strip()
+
+    # Determine available semesters for filter
+    all_semesters = set()
+    student_rows = []
+    for student in students:
+        fd = build_semester_rows(student, config)
+        for r in fd['rows']:
+            all_semesters.add(r['semester'])
+        # pick row for selected semester or current semester
+        selected_sem = None
+        if semester_filter:
+            try:
+                selected_sem = int(semester_filter)
+            except ValueError:
+                selected_sem = None
+        target_sem = selected_sem or fd['current_semester']
+        target_row = next((r for r in fd['rows'] if r['semester'] == target_sem), None)
+        if target_row is None:
+            target_row = {
+                'semester': target_sem, 'paid_display': format_inr(0), 'remaining_display': format_inr(per_semester),
+                'status': 'Pending' if target_sem <= fd['current_semester'] else 'Upcoming', 'status_key': 'pending',
+                'paid': 0, 'remaining': per_semester if target_sem <= fd['current_semester'] else 0,
+            }
+        row = {
+            'student': student,
+            'current_semester': fd['current_semester'],
+            'target_semester': target_sem,
+            'paid_display': target_row['paid_display'],
+            'remaining_display': target_row['remaining_display'],
+            'status': target_row['status'],
+            'total_outstanding_display': fd['total_outstanding_display'],
+            'total_outstanding': fd['total_outstanding'],
+        }
+        student_rows.append((row, fd))
+
+    # apply status filter
+    if status_filter:
+        student_rows = [(r, fd) for (r, fd) in student_rows if r['status'] == status_filter]
+
+    # summary over filtered students (all due semesters)
+    total_students = len(student_rows)
+    total_expected = 0
+    total_collected = 0
+    total_pending = 0
+    for r, fd in student_rows:
+        for sem_row in fd['rows']:
+            if sem_row['is_due']:
+                total_expected += per_semester
+                total_collected += min(sem_row['paid'], per_semester)
+                total_pending += sem_row['remaining']
+
+    context = {
+        'student_rows': [r for r, _ in student_rows],
+        'semester_filter': semester_filter,
+        'status_filter': status_filter,
+        'semester_options': sorted(all_semesters),
+        'status_options': ['Paid', 'Partially Paid', 'Pending', 'Upcoming'],
+        'summary': {
+            'total_students': total_students,
+            'total_expected_display': format_inr(total_expected),
+            'total_collected_display': format_inr(total_collected),
+            'total_pending_display': format_inr(total_pending),
+        },
+    }
+    return render(request, 'iris_auth_app/staff_fees.html', context)
+
+
+@login_required(login_url='staff_login')
 @require_http_methods(["GET", "POST"])
 def staff_attendance(request):
     if not request.user.is_staff:
@@ -942,18 +1022,15 @@ def student_attendance(request):
 def student_fees(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
-    records = request.user.fee_records.all()
-    total_due = sum(record.amount_due for record in records)
-    total_paid = sum(record.amount_paid for record in records)
-    total_outstanding = sum(record.outstanding_balance() for record in records)
+    from .fees import build_semester_rows, load_fee_config
+    config = load_fee_config()
+    fee_data = build_semester_rows(request.user, config)
     return render(
         request,
         'iris_auth_app/student_fees.html',
         {
-            'records': records,
-            'total_due': total_due,
-            'total_paid': total_paid,
-            'total_outstanding': total_outstanding,
+            'fee_data': fee_data,
+            'rows': fee_data['rows'],
         },
     )
 

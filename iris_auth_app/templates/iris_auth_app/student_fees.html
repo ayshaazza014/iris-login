@@ -1,4 +1,4 @@
-{% extends 'iris_auth_app/base.html' %}
+﻿{% extends 'iris_auth_app/base.html' %}
 {% block title %}Fee Structure | SmartCampus{% endblock %}
 {% block content %}
 <section class="dashboard-shell">
@@ -6,36 +6,65 @@
         <div>
             <span class="section-eyebrow">STUDENT PORTAL</span>
             <h1>Fee Structure</h1>
-            <p>Fee details and payment information.</p>
+            <p>Semester-wise fee details and payment status.</p>
         </div>
         <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
     </header>
+
     <article class="future-panel">
         <div class="dashboard-grid" style="margin-bottom:16px;">
-            <article class="metric"><div class="metric-label">Total Due</div><div class="metric-value">₹{{ total_due }}</div></article>
-            <article class="metric"><div class="metric-label">Total Paid</div><div class="metric-value">₹{{ total_paid }}</div></article>
-            </div>
-        {% if records %}
-        <table style="width:100%; border-collapse: collapse;">
-            <thead>
-                <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
-                    <th style="padding:10px;">Fee Type</th>
-                    <th style="padding:10px;">Amount Due</th>
-                    <th style="padding:10px;">Amount Paid</th>
-                    
-                </tr>
-            </thead>
-            <tbody>
-                {% for record in records %}
-                <tr style="border-bottom:1px solid var(--campus-border);">
-                    <td style="padding:10px;">{{ record.fee_type }}</td>
-                    <td style="padding:10px;">₹{{ record.amount_due }}</td>
-                    <td style="padding:10px;">₹{{ record.amount_paid }}</td>
-                    
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+            <article class="metric">
+                <div class="metric-label">Per Semester Fee</div>
+                <div class="metric-value">{{ fee_data.per_semester_display }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Current Semester</div>
+                <div class="metric-value">{{ fee_data.current_semester }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Total Outstanding</div>
+                <div class="metric-value">{{ fee_data.total_outstanding_display }}</div>
+            </article>
+        </div>
+
+        {% if rows %}
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
+                        <th style="padding:10px;">Semester</th>
+                        <th style="padding:10px;">Total Fee</th>
+                        <th style="padding:10px;">Paid</th>
+                        <th style="padding:10px;">Remaining</th>
+                        <th style="padding:10px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in rows %}
+                    <tr style="border-bottom:1px solid var(--campus-border);">
+                        <td style="padding:10px;">Semester {{ row.semester }}</td>
+                        <td style="padding:10px;">{{ row.total_fee_display }}</td>
+                        <td style="padding:10px;">{{ row.paid_display }}</td>
+                        <td style="padding:10px;">
+                            {{ row.remaining_display }}
+                            {% if row.credit > 0 %}<div style="font-size:0.85em; color:#0e6251;">Credit {{ row.credit_display }}</div>{% endif %}
+                        </td>
+                        <td style="padding:10px;">
+                            {% if row.status == 'Paid' %}
+                                <span style="color:#155724; font-weight:600;">Paid</span>
+                            {% elif row.status == 'Partially Paid' %}
+                                <span style="color:#856404; font-weight:600;">Partially Paid</span>
+                            {% elif row.status == 'Pending' %}
+                                <span style="color:#721c24; font-weight:600;">Pending</span>
+                            {% else %}
+                                <span style="color:#6c757d; font-weight:600;">Upcoming</span>
+                            {% endif %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
         {% else %}
         <p>No fee records available yet.</p>
         {% endif %}

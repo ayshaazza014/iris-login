@@ -1,0 +1,37 @@
+﻿{
+  "feeStructure": {
+    "perSemester": 100000
+  },
+  "students": [
+    {
+      "username": "alice",
+      "current_semester": 5,
+      "payments": [
+        {"semester": 1, "date": "2024-07-10", "amount": 100000, "mode": "UPI"},
+        {"semester": 2, "date": "2025-01-12", "amount": 100000, "mode": "Bank Transfer"},
+        {"semester": 3, "date": "2025-07-15", "amount": 60000, "mode": "UPI"},
+        {"semester": 4, "date": "2026-01-10", "amount": 100000, "mode": "Cash"},
+        {"semester": 5, "date": "2026-07-05", "amount": 40000, "mode": "UPI"}
+      ]
+    },
+    {
+      "username": "bob",
+      "current_semester": 5,
+      "payments": [
+        {"semester": 1, "date": "2024-07-11", "amount": 100000, "mode": "UPI"},
+        {"semester": 2, "date": "2025-01-15", "amount": 100000, "mode": "UPI"},
+        {"semester": 3, "date": "2025-07-18", "amount": 100000, "mode": "Bank Transfer"},
+        {"semester": 4, "date": "2026-01-14", "amount": 100000, "mode": "Bank Transfer"},
+        {"semester": 5, "date": "2026-07-09", "amount": 100000, "mode": "UPI"}
+      ]
+    },
+    {
+      "username": "charlie",
+      "current_semester": 5,
+      "payments": [
+        {"semester": 1, "date": "2024-07-20", "amount": 100000, "mode": "Cash"},
+        {"semester": 2, "date": "2025-01-20", "amount": 50000, "mode": "Cash"}
+      ]
+    }
+  ]
+}

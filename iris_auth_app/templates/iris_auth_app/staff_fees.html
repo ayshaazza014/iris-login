@@ -1,0 +1,95 @@
+﻿{% extends 'iris_auth_app/base.html' %}
+{% block title %}All Students Fees | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <span class="section-eyebrow">STAFF PORTAL</span>
+            <h1>All Students Fees</h1>
+            <p>Semester-wise fee overview for all registered students.</p>
+        </div>
+        <a href="{% url 'staff_dashboard' %}" class="secondary-btn">Back to Staff Dashboard</a>
+    </header>
+
+    <article class="future-panel" style="margin-bottom:20px;">
+        <form method="get" action="{% url 'staff_fees' %}" style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;">
+            <div>
+                <label for="semester" style="display:block; margin-bottom:4px; font-weight:600;">Semester</label>
+                <select id="semester" name="semester" style="padding:10px; border:1px solid var(--campus-border); border-radius:8px; min-width:160px;">
+                    <option value="">Current semester (per student)</option>
+                    {% for sem in semester_options %}
+                    <option value="{{ sem }}" {% if semester_filter == sem|stringformat:"s" %}selected{% endif %}>Semester {{ sem }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="status" style="display:block; margin-bottom:4px; font-weight:600;">Status</label>
+                <select id="status" name="status" style="padding:10px; border:1px solid var(--campus-border); border-radius:8px; min-width:160px;">
+                    <option value="">All statuses</option>
+                    {% for st in status_options %}
+                    <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <button type="submit" class="primary-btn">Apply Filters</button>
+            <a href="{% url 'staff_fees' %}" class="secondary-btn">Clear</a>
+        </form>
+    </article>
+
+    <div class="dashboard-grid" style="margin-bottom:16px;">
+        <article class="metric"><div class="metric-label">Total Students</div><div class="metric-value">{{ summary.total_students }}</div></article>
+        <article class="metric"><div class="metric-label">Total Expected</div><div class="metric-value">{{ summary.total_expected_display }}</div></article>
+        <article class="metric"><div class="metric-label">Total Collected</div><div class="metric-value">{{ summary.total_collected_display }}</div></article>
+        <article class="metric"><div class="metric-label">Total Pending</div><div class="metric-value">{{ summary.total_pending_display }}</div></article>
+    </div>
+
+    <article class="future-panel">
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
+                        <th style="padding:10px;">Student</th>
+                        <th style="padding:10px;">Current Sem</th>
+                        <th style="padding:10px;">Selected Sem</th>
+                        <th style="padding:10px;">Paid</th>
+                        <th style="padding:10px;">Remaining</th>
+                        <th style="padding:10px;">Total Outstanding</th>
+                        <th style="padding:10px;">Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in student_rows %}
+                    <tr style="border-bottom:1px solid var(--campus-border);">
+                        <td style="padding:10px;">{{ row.student.display_name|default:row.student.username }} <div style="font-size:0.85em; color:var(--text-muted,#666);">{{ row.student.username }}</div></td>
+                        <td style="padding:10px;">{{ row.current_semester }}</td>
+                        <td style="padding:10px;">{{ row.target_semester }}</td>
+                        <td style="padding:10px;">{{ row.paid_display }}</td>
+                        <td style="padding:10px;">{{ row.remaining_display }}</td>
+                        <td style="padding:10px;">{{ row.total_outstanding_display }}</td>
+                        <td style="padding:10px;">
+                            {% if row.status == 'Paid' %}<span style="color:#155724; font-weight:600;">Paid</span>
+                            {% elif row.status == 'Partially Paid' %}<span style="color:#856404; font-weight:600;">Partially Paid</span>
+                            {% elif row.status == 'Pending' %}<span style="color:#721c24; font-weight:600;">Pending</span>
+                            {% else %}<span style="color:#6c757d; font-weight:600;">Upcoming</span>{% endif %}
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="7" style="padding:12px;">No students match the selected filters.</td></tr>
+                    {% endfor %}
+                </tbody>
+                <tfoot>
+                    <tr style="border-top:2px solid var(--campus-border); font-weight:700; background:#fafafa;">
+                        <td style="padding:10px;">Summary</td>
+                        <td style="padding:10px;">{{ summary.total_students }} students</td>
+                        <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">{{ summary.total_collected_display }}</td>
+                        <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">{{ summary.total_pending_display }}</td>
+                        <td style="padding:10px;">Expected {{ summary.total_expected_display }}</td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </article>
+</section>
+{% endblock %}
