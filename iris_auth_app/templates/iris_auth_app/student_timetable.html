@@ -5,48 +5,78 @@
     <header class="dashboard-header">
         <div>
             <span class="section-eyebrow">STUDENT PORTAL</span>
-            <h1>Weekly Timetable</h1>
-            <p>Class schedule for {{ user.display_name|default:user.username }} (Mon–Fri, 9:00 AM – 4:00 PM).</p>
+            <h1>{{ timetable_title }}</h1>
+            {% if timetable_subtitle %}<p>{{ timetable_subtitle }}</p>{% endif %}
         </div>
         <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
     </header>
-    <article class="future-panel">
+
+    {% if sections|length > 1 %}
+    <div style="display:flex; gap:10px; margin-bottom:16px; flex-wrap:wrap;">
+        {% for section in sections %}
+        <button type="button" class="section-tab {% if forloop.first %}primary-btn{% else %}secondary-btn{% endif %}" data-section="{{ section.name }}" onclick="showSection('{{ section.name }}')">{{ section.label }}</button>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    {% for section in sections %}
+    <article class="future-panel section-panel" id="section-{{ section.name }}" {% if not forloop.first %}style="display:none;"{% endif %}>
+        {% if sections|length == 1 and section.label %}<h2 style="margin-top:0;">{{ section.label }}</h2>{% endif %}
         <div style="overflow-x:auto;">
-            <table style="width:100%; border-collapse:collapse; min-width:720px;">
+            <table style="width:100%; border-collapse:collapse; min-width:980px; table-layout:fixed;">
                 <thead>
                     <tr style="background:var(--campus-secondary, #e8f5ef);">
-                        <th style="padding:12px; border:1px solid var(--campus-border); text-align:left; width:140px;">Time</th>
-                        {% for code, label in day_headers %}
-                        <th style="padding:12px; border:1px solid var(--campus-border); text-align:center;">{{ label }}</th>
+                        <th style="padding:10px; border:1px solid var(--campus-border); text-align:left; width:90px;">Day</th>
+                        {% for slot in slots %}
+                        <th style="padding:10px; border:1px solid var(--campus-border); text-align:center; font-size:0.9rem;">
+                            <div style="font-weight:700;">{{ slot.label }}</div>
+                            <div style="font-weight:400; font-size:0.8rem; color:var(--text-muted,#666); white-space:nowrap;">{{ slot.time }}</div>
+                        </th>
                         {% endfor %}
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in grid %}
-                    <tr {% if row.is_lunch %}style="background:#fff8e6;"{% endif %}>
-                        <td style="padding:12px; border:1px solid var(--campus-border); font-weight:600; white-space:nowrap;">
-                            {{ row.time }}<br><small style="font-weight:400; color:var(--text-muted, #666);">{{ row.label }}</small>
+                    {% for row in section.rows %}
+                    <tr>
+                        <td style="padding:12px 10px; border:1px solid var(--campus-border); font-weight:700; background:#fafafa;">{{ row.day }}</td>
+                        {% for cell in row.cells %}
+                        <td colspan="{{ cell.span }}" style="padding:10px; border:1px solid {{ cell.border }}; text-align:center; vertical-align:middle; background:{{ cell.bg }}; color:{{ cell.fg }}; font-weight:600; font-size:0.88rem;">
+                            {{ cell.text }}
                         </td>
-                        {% if row.is_lunch %}
-                        <td colspan="{{ day_headers|length }}" style="padding:12px; border:1px solid var(--campus-border); text-align:center; font-weight:600; letter-spacing:0.04em;">LUNCH BREAK</td>
-                        {% else %}
-                            {% for cell in row.cells %}
-                            <td style="padding:12px; border:1px solid var(--campus-border); text-align:center; vertical-align:middle;">
-                                {% if cell.entry %}
-                                    <div style="font-weight:600;">{{ cell.entry.subject }}</div>
-                                    {% if cell.entry.room %}<div style="font-size:0.9em; color:var(--text-muted, #666);">{{ cell.entry.room }}</div>{% endif %}
-                                    {% if cell.entry.faculty %}<div style="font-size:0.85em; color:var(--text-muted, #666);">{{ cell.entry.faculty }}</div>{% endif %}
-                                {% else %}
-                                    <span style="color:var(--text-muted, #999);">-</span>
-                                {% endif %}
-                            </td>
-                            {% endfor %}
-                        {% endif %}
+                        {% endfor %}
                     </tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
     </article>
+    {% empty %}
+    <article class="future-panel"><p>No timetable data available.</p></article>
+    {% endfor %}
+
+    <article class="future-panel" style="margin-top:16px;">
+        <h3 style="margin-top:0;">Subject Legend</h3>
+        <div style="display:flex; flex-wrap:wrap; gap:10px;">
+            {% for key, c in subject_colors.items %}
+            <span style="display:inline-flex; align-items:center; padding:6px 10px; border-radius:6px; border:1px solid {{ c.border }}; background:{{ c.bg }}; color:{{ c.fg }}; font-size:0.85rem; font-weight:600;">{{ key }}</span>
+            {% endfor %}
+        </div>
+    </article>
 </section>
+
+{% if sections|length > 1 %}
+<script>
+function showSection(name) {
+    document.querySelectorAll('.section-panel').forEach(function(p) { p.style.display = 'none'; });
+    document.querySelectorAll('.section-tab').forEach(function(b) {
+        b.classList.remove('primary-btn');
+        b.classList.add('secondary-btn');
+    });
+    var panel = document.getElementById('section-' + name);
+    if (panel) panel.style.display = '';
+    var btn = document.querySelector('.section-tab[data-section="' + name + '"]');
+    if (btn) { btn.classList.remove('secondary-btn'); btn.classList.add('primary-btn'); }
+}
+</script>
+{% endif %}
 {% endblock %}

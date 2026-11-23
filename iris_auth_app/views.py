@@ -1,4 +1,5 @@
 import collections
+import json
 import logging
 import os
 import struct
@@ -961,44 +962,36 @@ def student_fees(request):
 def student_timetable(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
-    entries = list(request.user.timetable_entries.all())
-    days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']
-    day_labels = {'Mon': 'Monday', 'Tue': 'Tuesday', 'Wed': 'Wednesday', 'Thu': 'Thursday', 'Fri': 'Friday'}
-    periods = [
-        ('09:00', '10:00', 'Period 1'),
-        ('10:00', '11:00', 'Period 2'),
-        ('11:00', '12:00', 'Period 3'),
-        ('12:00', '13:00', 'Period 4'),
-        ('13:00', '14:00', 'Lunch'),
-        ('14:00', '15:00', 'Period 5'),
-        ('15:00', '16:00', 'Period 6'),
-    ]
 
-    def fmt(t):
-        return t.strftime('%H:%M')
+    data_path = os.path.join(settings.BASE_DIR, 'iris_auth_app', 'data', 'timetable.json')
+    with open(data_path, 'r', encoding='utf-8-sig') as f:
+        timetable_data = json.load(f)
 
-    grid = []
-    for start, end, label in periods:
-        is_lunch = label == 'Lunch'
-        cells = []
-        for day in days:
-            entry = None
-            if not is_lunch:
-                for e in entries:
-                    if e.day == day and fmt(e.start_time) == start and fmt(e.end_time) == end:
-                        entry = e
-                        break
-            cells.append({'day': day, 'entry': entry})
-        grid.append({
-            'time': f'{start} - {end}',
-            'label': label,
-            'is_lunch': is_lunch,
-            'cells': cells,
-        })
+    subject_colors = timetable_data.get('subject_colors', {})
+    # Ensure fallback color keys used in data exist
+    subject_colors.setdefault('LAB', {'bg': '#d1f2eb', 'fg': '#0e6251', 'border': '#a3e4d7'})
+    subject_colors.setdefault('NEUTRAL', {'bg': '#f4f6f7', 'fg': '#2c3e50', 'border': '#d5dbdb'})
+    subject_colors.setdefault('LUNCH', {'bg': '#fff8e6', 'fg': '#7a5a00', 'border': '#f0d78c'})
+
+    sections = timetable_data.get('sections', [])
+    for section in sections:
+        for row in section.get('rows', []):
+            for cell in row.get('cells', []):
+                key = cell.get('color_key', 'NEUTRAL')
+                if cell.get('is_lunch'):
+                    key = 'LUNCH'
+                colors = subject_colors.get(key, subject_colors.get('NEUTRAL'))
+                cell['bg'] = colors.get('bg', '#f4f6f7')
+                cell['fg'] = colors.get('fg', '#2c3e50')
+                cell['border'] = colors.get('border', '#d5dbdb')
+                cell['span'] = cell.get('span', 1)
 
     return render(request, 'iris_auth_app/student_timetable.html', {
-        'day_headers': [(d, day_labels[d]) for d in days],
-        'grid': grid,
+        'timetable_title': timetable_data.get('title', 'Timetable'),
+        'timetable_subtitle': timetable_data.get('subtitle', ''),
+        'slots': timetable_data.get('slots', []),
+        'sections': sections,
+        'subject_colors': subject_colors,
     })
 
 
