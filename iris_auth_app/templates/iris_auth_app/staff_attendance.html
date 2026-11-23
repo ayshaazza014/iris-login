@@ -1,99 +1,109 @@
 ﻿{% extends 'iris_auth_app/base.html' %}
-
-{% block title %}Edit Student Attendance | SmartCampus{% endblock %}
-
+{% block title %}Attendance Management | SmartCampus{% endblock %}
 {% block content %}
 <section class="dashboard-shell">
     <header class="dashboard-header">
         <div>
             <span class="section-eyebrow">STAFF PORTAL</span>
-            <h1>Student Attendance</h1>
-            <p>Select a student and update attendance (classes attended vs total classes) for each subject.</p>
+            <h1>Attendance Management</h1>
+            <p>Select class, subject, and date to mark or edit student attendance.</p>
         </div>
         <a href="{% url 'staff_dashboard' %}" class="secondary-btn">Back to Staff Dashboard</a>
     </header>
 
     <article class="future-panel" style="margin-bottom:20px;">
-        <form method="get" action="{% url 'staff_attendance' %}" class="form-grid" style="max-width:520px;">
-            <label for="student">Student</label>
-            <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
-                <select id="student" name="student" required style="min-width:260px; padding:10px; border:1px solid var(--campus-border); border-radius:8px;">
-                    <option value="">-- Select a student --</option>
-                    {% for s in students %}
-                        <option value="{{ s.id }}" {% if selected_student and selected_student.id == s.id %}selected{% endif %}>{{ s.display_name|default:s.username }} ({{ s.username }})</option>
-                    {% endfor %}
-                </select>
-                <button type="submit" class="primary-btn">Load</button>
+        <form method="get" action="{% url 'staff_attendance' %}" style="display:grid; gap:12px; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); align-items:end;">
+            <div>
+                <label for="class_name" style="display:block; margin-bottom:4px; font-weight:600;">Class</label>
+                <input id="class_name" name="class_name" type="text" list="class-options" value="{{ class_name }}" placeholder="e.g. Sem 5 CSE A" required style="width:100%; padding:10px; border:1px solid var(--campus-border); border-radius:8px;">
+                <datalist id="class-options">
+                    {% for c in existing_classes %}<option value="{{ c }}">{% endfor %}
+                </datalist>
+            </div>
+            <div>
+                <label for="subject" style="display:block; margin-bottom:4px; font-weight:600;">Subject</label>
+                <input id="subject" name="subject" type="text" list="subject-options" value="{{ subject }}" placeholder="e.g. AI" required style="width:100%; padding:10px; border:1px solid var(--campus-border); border-radius:8px;">
+                <datalist id="subject-options">
+                    {% for s in existing_subjects %}<option value="{{ s }}">{% endfor %}
+                </datalist>
+            </div>
+            <div>
+                <label for="date" style="display:block; margin-bottom:4px; font-weight:600;">Date</label>
+                <input id="date" name="date" type="date" value="{{ selected_date }}" required style="width:100%; padding:10px; border:1px solid var(--campus-border); border-radius:8px;">
+            </div>
+            <div>
+                <button type="submit" class="primary-btn">Load Students</button>
             </div>
         </form>
     </article>
 
-    {% if selected_student %}
+    {% if has_selection %}
     <article class="future-panel">
-        <h2 style="margin-top:0;">Attendance for {{ selected_student.display_name|default:selected_student.username }}</h2>
-        <p style="color:var(--text-muted,#666); margin-bottom:16px;">Edit attended and total classes, then save. Attended must be less than or equal to total.</p>
+        <h2 style="margin-top:0;">{% if is_edit %}Edit Attendance{% else %}Mark Attendance{% endif %}</h2>
+        <p style="color:var(--text-muted,#666); margin-bottom:16px;">
+            Class: <strong>{{ class_name }}</strong> | Subject: <strong>{{ subject }}</strong> | Date: <strong>{{ selected_date }}</strong>
+            {% if is_edit %}<span style="margin-left:8px; color:#856404; font-weight:600;">(Existing record loaded — you can edit and save)</span>{% endif %}
+        </p>
+
         <form method="post" action="{% url 'staff_attendance' %}">
             {% csrf_token %}
-            <input type="hidden" name="student_id" value="{{ selected_student.id }}">
-            {% if records %}
+            <input type="hidden" name="class_name" value="{{ class_name }}">
+            <input type="hidden" name="subject" value="{{ subject }}">
+            <input type="hidden" name="date" value="{{ selected_date }}">
+
             <div style="overflow-x:auto;">
                 <table style="width:100%; border-collapse: collapse;">
                     <thead>
                         <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
-                            <th style="padding:10px;">Subject</th>
-                            <th style="padding:10px;">Attended</th>
-                            <th style="padding:10px;">Total Classes</th>
-                            <th style="padding:10px;">Current %</th>
+                            <th style="padding:10px;">Student</th>
+                            <th style="padding:10px;">Student ID</th>
+                            <th style="padding:10px;">Present</th>
+                            <th style="padding:10px;">Absent</th>
+                            <th style="padding:10px;">Status</th>
                         </tr>
                     </thead>
                     <tbody>
-                        {% for record in records %}
+                        {% for row in student_rows %}
                         <tr style="border-bottom:1px solid var(--campus-border);">
-                            <td style="padding:10px; font-weight:600;">{{ record.subject }}</td>
+                            <td style="padding:10px; font-weight:600;">{{ row.student.display_name|default:row.student.username }}</td>
+                            <td style="padding:10px;">{{ row.student.student_id|default:row.student.username }}</td>
                             <td style="padding:10px;">
-                                <input type="number" name="attended_{{ record.id }}" value="{{ record.attended_classes }}" min="0" required style="width:100px; padding:8px; border:1px solid var(--campus-border); border-radius:6px;">
+                                <label style="display:inline-flex; gap:6px; align-items:center;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="present" {% if row.status == 'present' %}checked{% endif %}>
+                                    Present
+                                </label>
                             </td>
                             <td style="padding:10px;">
-                                <input type="number" name="total_{{ record.id }}" value="{{ record.total_classes }}" min="0" required style="width:100px; padding:8px; border:1px solid var(--campus-border); border-radius:6px;">
+                                <label style="display:inline-flex; gap:6px; align-items:center;">
+                                    <input type="radio" name="status_{{ row.student.id }}" value="absent" {% if row.status == 'absent' %}checked{% endif %}>
+                                    Absent
+                                </label>
                             </td>
-                            <td style="padding:10px;">{{ record.attendance_percentage }}%</td>
+                            <td style="padding:10px;">
+                                {% if row.existing %}
+                                    <span style="color:#0e6251; font-weight:600;">Recorded</span>
+                                {% else %}
+                                    <span style="color:#666;">New</span>
+                                {% endif %}
+                            </td>
                         </tr>
+                        {% empty %}
+                        <tr><td colspan="5" style="padding:12px;">No registered students found.</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>
             </div>
-            {% else %}
-            <p>No attendance records found for this student. You can add one below.</p>
+
+            {% if student_rows %}
+            <div class="form-actions" style="margin-top:16px;">
+                <button type="submit" class="primary-btn">{% if is_edit %}Update Attendance{% else %}Save Attendance{% endif %}</button>
+            </div>
             {% endif %}
-
-            <h3 style="margin-top:22px;">Add New Subject (optional)</h3>
-            <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end; margin-bottom:16px;">
-                <div>
-                    <label for="new_subject" style="display:block; margin-bottom:4px;">Subject</label>
-                    <input id="new_subject" type="text" name="new_subject" placeholder="e.g. AI" style="padding:8px; border:1px solid var(--campus-border); border-radius:6px; min-width:180px;">
-                </div>
-                <div>
-                    <label for="new_attended" style="display:block; margin-bottom:4px;">Attended</label>
-                    <input id="new_attended" type="number" name="new_attended" min="0" value="0" style="width:100px; padding:8px; border:1px solid var(--campus-border); border-radius:6px;">
-                </div>
-                <div>
-                    <label for="new_total" style="display:block; margin-bottom:4px;">Total Classes</label>
-                    <input id="new_total" type="number" name="new_total" min="0" value="0" style="width:100px; padding:8px; border:1px solid var(--campus-border); border-radius:6px;">
-                </div>
-            </div>
-
-            <div class="form-actions">
-                <button type="submit" class="primary-btn">Save Attendance</button>
-            </div>
         </form>
-    </article>
-    {% elif students %}
-    <article class="future-panel">
-        <p>Select a student above to view and edit their attendance.</p>
     </article>
     {% else %}
     <article class="future-panel">
-        <p>No registered students found.</p>
+        <p>Select a class, subject, and date, then click <strong>Load Students</strong> to mark attendance.</p>
     </article>
     {% endif %}
 </section>

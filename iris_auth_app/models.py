@@ -40,6 +40,41 @@ class AttendanceRecord(models.Model):
         return f'{self.student.username} - {self.subject}: {self.attended_classes}/{self.total_classes}'
 
 
+class AttendanceEntry(models.Model):
+    STATUS_PRESENT = 'present'
+    STATUS_ABSENT = 'absent'
+    STATUS_CHOICES = [
+        (STATUS_PRESENT, 'Present'),
+        (STATUS_ABSENT, 'Absent'),
+    ]
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='attendance_entries',
+    )
+    class_name = models.CharField(max_length=120, blank=True)
+    subject = models.CharField(max_length=120)
+    date = models.DateField()
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES)
+    marked_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='marked_attendance_entries',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        unique_together = [('student', 'subject', 'date')]
+        ordering = ['-date', 'subject', 'student__username']
+
+    def __str__(self):
+        return f'{self.student.username} - {self.subject} - {self.date} - {self.status}'
+
+
 class FeeRecord(models.Model):
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,

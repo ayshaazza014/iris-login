@@ -19,7 +19,7 @@ from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_http_methods
 
-from .models import AttendanceRecord, IrisTemplate, IrisUser
+from .models import AttendanceEntry, AttendanceRecord, IrisTemplate, IrisUser
 from .services import (
     TEMPLATE_ENCODING_VERSION,
     detect_face_and_iris,
@@ -938,71 +938,102 @@ def staff_attendance(request):
     if not request.user.is_staff:
         raise PermissionDenied
 
+    from django.utils.dateparse import parse_date
+
     students = IrisUser.objects.filter(is_staff=False, is_superuser=False).order_by('display_name', 'username')
-    student_id = request.GET.get('student') or request.POST.get('student_id')
-    selected_student = students.filter(pk=student_id).first() if student_id else None
+    class_name = (request.GET.get('class_name') or request.POST.get('class_name') or '').strip()
+    subject = (request.GET.get('subject') or request.POST.get('subject') or '').strip()
+    date_raw = (request.GET.get('date') or request.POST.get('date') or '').strip()
+    selected_date = parse_date(date_raw) if date_raw else None
 
-    if request.method == 'POST' and selected_student:
-        records = list(selected_student.attendance_records.all())
+    existing_classes = (
+        AttendanceEntry.objects.exclude(class_name='')
+        .order_by('class_name')
+        .values_list('class_name', flat=True)
+        .distinct()
+    )
+    existing_subjects = (
+        AttendanceEntry.objects.order_by('subject')
+        .values_list('subject', flat=True)
+        .distinct()
+    )
+
+    # Build roster: students enrolled in selected class (by prior attendance) or all students
+    roster = list(students)
+    if class_name:
+        enrolled_ids = list(
+            AttendanceEntry.objects.filter(class_name=class_name)
+            .values_list('student_id', flat=True)
+            .distinct()
+        )
+        if enrolled_ids:
+            roster = list(students.filter(id__in=enrolled_ids))
+    existing_entries = {}
+    if subject and selected_date:
+        for entry in AttendanceEntry.objects.filter(subject=subject, date=selected_date, student__in=roster):
+            existing_entries[entry.student_id] = entry
+
+    if request.method == 'POST':
+        action = (request.POST.get('action') or 'save').strip()
         errors = []
-        updates = []
-        for record in records:
-            attended_raw = (request.POST.get(f'attended_{record.id}') or '').strip()
-            total_raw = (request.POST.get(f'total_{record.id}') or '').strip()
-            try:
-                attended = int(attended_raw)
-                total = int(total_raw)
-                if attended < 0 or total < 0 or attended > total:
-                    raise ValueError
-            except (TypeError, ValueError):
-                errors.append(f'Invalid values for {record.subject} (attended must be ≤ total).')
-            else:
-                updates.append((record, attended, total))
-
-        new_subject = (request.POST.get('new_subject') or '').strip()
-        new_attended_raw = (request.POST.get('new_attended') or '').strip()
-        new_total_raw = (request.POST.get('new_total') or '').strip()
-        new_record = None
-        if new_subject or new_attended_raw or new_total_raw:
-            if not new_subject:
-                errors.append('Subject name is required to add a new attendance record.')
-            else:
-                try:
-                    new_attended = int(new_attended_raw or '0')
-                    new_total = int(new_total_raw or '0')
-                    if new_attended < 0 or new_total < 0 or new_attended > new_total:
-                        raise ValueError
-                except (TypeError, ValueError):
-                    errors.append('Invalid values for the new subject (attended must be ≤ total).')
-                else:
-                    new_record = (new_subject, new_attended, new_total)
+        if not class_name:
+            errors.append('Class is required.')
+        if not subject:
+            errors.append('Subject is required.')
+        if not selected_date:
+            errors.append('A valid date is required.')
 
         if errors:
             for err in errors:
                 messages.error(request, err)
         else:
-            for record, attended, total in updates:
-                if record.attended_classes != attended or record.total_classes != total:
-                    record.attended_classes = attended
-                    record.total_classes = total
-                    record.save(update_fields=['attended_classes', 'total_classes', 'updated_at'])
-            if new_record:
-                subject, attended, total = new_record
-                AttendanceRecord.objects.update_or_create(
-                    student=selected_student,
+            saved = 0
+            for student in roster:
+                status = (request.POST.get(f'status_{student.id}') or '').strip().lower()
+                if status not in ('present', 'absent'):
+                    # default to absent if not marked
+                    status = 'absent'
+                AttendanceEntry.objects.update_or_create(
+                    student=student,
                     subject=subject,
-                    defaults={'attended_classes': attended, 'total_classes': total},
+                    date=selected_date,
+                    defaults={
+                        'class_name': class_name,
+                        'status': status,
+                        'marked_by': request.user,
+                    },
                 )
-            messages.success(request, f'Attendance updated for {selected_student.display_name or selected_student.username}.')
-            return redirect(f"{reverse('staff_attendance')}?student={selected_student.pk}")
+                saved += 1
+            messages.success(request, f'Attendance saved for {saved} student(s) on {selected_date} ({subject}).')
+            return redirect(f"{reverse('staff_attendance')}?class_name={class_name}&subject={subject}&date={selected_date.isoformat()}")
 
-    records = list(selected_student.attendance_records.all()) if selected_student else []
-    return render(request, 'iris_auth_app/staff_attendance.html', {
+    # Refresh existing entries after potential redirect context
+    if subject and selected_date:
+        existing_entries = {}
+        for entry in AttendanceEntry.objects.filter(subject=subject, date=selected_date, student__in=roster):
+            existing_entries[entry.student_id] = entry
+
+    student_rows = []
+    for student in roster:
+        entry = existing_entries.get(student.id)
+        student_rows.append({
+            'student': student,
+            'status': entry.status if entry else 'present',
+            'existing': entry is not None,
+        })
+
+    context = {
         'students': students,
-        'selected_student': selected_student,
-        'records': records,
-    })
-
+        'student_rows': student_rows,
+        'class_name': class_name,
+        'subject': subject,
+        'selected_date': selected_date.isoformat() if selected_date else '',
+        'existing_classes': existing_classes,
+        'existing_subjects': existing_subjects,
+        'is_edit': bool(subject and selected_date and existing_entries),
+        'has_selection': bool(subject and selected_date),
+    }
+    return render(request, 'iris_auth_app/staff_attendance.html', context)
 
 @require_http_methods(["POST"])
 def logout_view(request):
@@ -1014,7 +1045,27 @@ def logout_view(request):
 def student_attendance(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
-    records = request.user.attendance_records.all()
+
+    entries = request.user.attendance_entries.all().values('subject', 'status')
+    by_subject = {}
+    for e in entries:
+        subject = e['subject']
+        if subject not in by_subject:
+            by_subject[subject] = {'subject': subject, 'total': 0, 'attended': 0, 'absent': 0}
+        by_subject[subject]['total'] += 1
+        if e['status'] == 'present':
+            by_subject[subject]['attended'] += 1
+        else:
+            by_subject[subject]['absent'] += 1
+
+    records = []
+    for subject in sorted(by_subject.keys()):
+        row = by_subject[subject]
+        total = row['total']
+        attended = row['attended']
+        row['percentage'] = round((attended / total) * 100, 2) if total else 0
+        records.append(row)
+
     return render(request, 'iris_auth_app/student_attendance.html', {'records': records})
 
 
