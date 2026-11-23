@@ -21,7 +21,6 @@
 
     {% for section in sections %}
     <article class="future-panel section-panel" id="section-{{ section.name }}" {% if not forloop.first %}style="display:none;"{% endif %}>
-        {% if sections|length == 1 and section.label %}<h2 style="margin-top:0;">{{ section.label }}</h2>{% endif %}
         <div style="overflow-x:auto;">
             <table style="width:100%; border-collapse:collapse; min-width:980px; table-layout:fixed;">
                 <thead>
