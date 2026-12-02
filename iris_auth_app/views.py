@@ -5,6 +5,9 @@ import os
 import struct
 import threading
 import time
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation
+from urllib.parse import urlencode
 
 import cv2
 import numpy as np
@@ -15,11 +18,23 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .models import AttendanceEntry, AttendanceRecord, IrisTemplate, IrisUser
+from .models import (
+    DEPARTMENT_CHOICES,
+    SEMESTER_CHOICES,
+    SECTION_CHOICES,
+    AttendanceEntry,
+    AttendanceRecord,
+    FeeRecord,
+    InternalMark,
+    IrisTemplate,
+    IrisUser,
+    PaymentRecord,
+)
 from .services import (
     TEMPLATE_ENCODING_VERSION,
     detect_face_and_iris,
@@ -274,6 +289,24 @@ def home(request):
 
 @require_http_methods(["GET", "POST"])
 def register_view(request):
+    def _register_ctx(role='student', username='', display_name='', student_id='', employee_id='', department='', email='', student_department='', semester='', section=''):
+        return {
+            'selected_role': role if role in ('student', 'staff') else 'student',
+            'form_username': username,
+            'form_display_name': display_name,
+            'form_student_id': student_id,
+            'form_employee_id': employee_id,
+            'form_department': department,
+            'form_email': email,
+            'form_student_department': student_department,
+            'form_semester': semester,
+            'form_section': section,
+            'department_choices': DEPARTMENT_CHOICES,
+            'semester_choices': SEMESTER_CHOICES,
+            'section_choices': SECTION_CHOICES,
+            'can_register_staff': bool(request.user.is_authenticated and request.user.is_superuser),
+        }
+
     if request.method == 'POST':
         if is_rate_limited(request, action='register'):
             return HttpResponse('Too many attempts. Please try again later.', status=429)
@@ -281,40 +314,73 @@ def register_view(request):
         role = request.POST.get('role', 'student').strip().lower()
         username = request.POST.get('username', '').strip()
         display_name = request.POST.get('display_name', '').strip()
+        student_id = request.POST.get('student_id', '').strip()
+        email = request.POST.get('email', '').strip()
+        employee_id = request.POST.get('employee_id', '').strip()
+        department = request.POST.get('department', '').strip()
+        student_department = request.POST.get('student_department', '').strip()
+        semester = request.POST.get('student_semester', '').strip()
+        section = request.POST.get('student_section', '').strip().upper()
         uploaded_file = request.FILES.get('capture')
+        ctx = _register_ctx(
+            role,
+            username,
+            display_name,
+            student_id,
+            employee_id,
+            department,
+            email,
+            student_department,
+            semester,
+            section,
+        )
 
         if role not in ['student', 'staff']:
             messages.error(request, 'Please select a valid role (Student or Staff).')
-            return render(request, 'iris_auth_app/register.html')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
         if role == 'student':
             # Check authorized enrollment policy (BUG-015 / TRD FR-05)
             if not getattr(settings, 'IRIS_ALLOW_OPEN_REGISTRATION', True) and not (request.user.is_authenticated and request.user.is_staff):
                 messages.error(request, 'Self-service registration is disabled. Contact staff for authorized enrollment.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
-            student_id = request.POST.get('student_id', '').strip()
             if not username or not display_name or not student_id:
                 messages.error(request, 'Please complete all account fields.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
+
+            valid_departments = {choice[0] for choice in DEPARTMENT_CHOICES}
+            valid_semesters = {choice[0] for choice in SEMESTER_CHOICES}
+            valid_sections = {choice[0] for choice in SECTION_CHOICES}
+            if (
+                student_department not in valid_departments
+                or semester not in valid_semesters
+                or section not in valid_sections
+            ):
+                messages.error(request, 'Please select a valid Department, Semester, and Section.')
+                return render(request, 'iris_auth_app/register.html', ctx)
+
+            if student_department != 'CSE' and section == 'B':
+                messages.error(request, 'Section B is available only for CSE students.')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if IrisUser.objects.filter(username__iexact=username).exists():
                 messages.error(
                     request,
                     'An account with this username already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
                 )
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if IrisUser.objects.filter(student_id__iexact=student_id).exists():
                 messages.error(
                     request,
                     'An account with this student ID already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
                 )
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if uploaded_file is None:
                 messages.error(request, 'Please upload an iris image or capture one with the camera before creating the account.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             try:
                 image = _decode_capture(uploaded_file)
@@ -327,6 +393,10 @@ def register_view(request):
                         username=username,
                         display_name=display_name,
                         student_id=student_id,
+                        email=email,
+                        department=student_department,
+                        semester=semester,
+                        section=section,
                         password=None,
                     )
                     ensure_iris_template_for_user(
@@ -343,35 +413,31 @@ def register_view(request):
                 return redirect('login')
             except ValidationError as exc:
                 messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
             except IntegrityError:
                 messages.error(request, 'That username or student ID was registered at the same time. Please check the values and try again.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
             except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
                 logger.exception('Unexpected error while enrolling an iris account.')
                 messages.error(request, 'Iris enrollment failed. Please capture a clearer eye image and try again.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
         elif role == 'staff':
             if not (request.user.is_authenticated and request.user.is_superuser):
                 messages.error(request, 'Only authorized administrators can register staff accounts.')
-                return render(request, 'iris_auth_app/register.html')
-
-            email = request.POST.get('email', '').strip()
-            employee_id = request.POST.get('employee_id', '').strip()
-            department = request.POST.get('department', '').strip()
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if not username or not display_name:
                 messages.error(request, 'Please enter the staff username and name.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if IrisUser.objects.filter(username__iexact=username).exists():
                 messages.error(request, 'That username is already registered.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             if uploaded_file is None:
                 messages.error(request, 'Please upload an iris image or capture one with the camera before creating the account.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             try:
                 image = _decode_capture(uploaded_file)
@@ -381,11 +447,11 @@ def register_view(request):
                 face_embedding = extract_face_embedding(image)
             except ValidationError as exc:
                 messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
             except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
                 logger.exception('Unexpected error while extracting a staff enrollment template.')
                 messages.error(request, 'Staff enrollment failed. Please capture a clearer eye image and try again.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             try:
                 with transaction.atomic():
@@ -411,19 +477,19 @@ def register_view(request):
                     )
             except ValidationError as exc:
                 messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
             except IntegrityError:
                 messages.error(request, 'That username was registered at the same time. Please choose another username.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
             except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
                 logger.exception('Unexpected error while creating a staff iris account.')
                 messages.error(request, 'Staff enrollment failed. No staff account was created.')
-                return render(request, 'iris_auth_app/register.html')
+                return render(request, 'iris_auth_app/register.html', ctx)
 
             messages.success(request, f'Staff account {username} was created and enrolled.')
             return redirect('staff_login')
 
-    return render(request, 'iris_auth_app/register.html')
+    return render(request, 'iris_auth_app/register.html', _register_ctx())
 
 
 @require_http_methods(["GET", "POST"])
@@ -665,9 +731,48 @@ def staff_reenroll_view(request):
     return render(request, 'iris_auth_app/staff_reenroll.html', {'students': students})
 
 
+def _match_student_login_profile(name, usn, department, semester, section):
+    valid_departments = {choice[0] for choice in DEPARTMENT_CHOICES}
+    valid_semesters = {choice[0] for choice in SEMESTER_CHOICES}
+    valid_sections = {choice[0] for choice in SECTION_CHOICES}
+
+    if (
+        not name
+        or not usn
+        or department not in valid_departments
+        or semester not in valid_semesters
+        or section not in valid_sections
+        or (section == 'B' and department != 'CSE')
+    ):
+        return None
+
+    return IrisUser.objects.filter(
+        display_name__iexact=name,
+        student_id__iexact=usn,
+        department=department,
+        semester=semester,
+        section=section,
+        is_staff=False,
+        is_superuser=False,
+        is_active=True,
+    ).first()
+
+
+def _store_student_session_context(request, user):
+    request.session['student_name'] = user.display_name
+    request.session['student_usn'] = user.student_id
+    request.session['student_department'] = user.department
+    request.session['student_semester'] = user.semester
+    request.session['student_section'] = user.section
+
+
 @require_http_methods(["GET", "POST"])
 def login_view(request):
-    context = _login_render_context(staff_only=False)
+    form_data = {
+        key: request.POST.get(key, '').strip().upper() if key == 'section' else request.POST.get(key, '').strip()
+        for key in ('student_name', 'usn', 'department', 'semester', 'section')
+    } if request.method == 'POST' else {}
+    context = _login_render_context(staff_only=False, form_data=form_data)
     if request.method == 'POST':
         is_ajax = (
             request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -695,6 +800,8 @@ def login_view(request):
 
         # Enforce 1:1 identifier check if configured (BUG-006 / TRD FR-07)
         if getattr(settings, 'IRIS_REQUIRE_1_TO_1_IDENTIFIER', False) and not identifier:
+            identifier = form_data['usn']
+        if getattr(settings, 'IRIS_REQUIRE_1_TO_1_IDENTIFIER', False) and not identifier:
             msg = 'An account identifier (username or student ID) is required for 1:1 biometric verification.'
             if is_ajax:
                 return JsonResponse({'status': 'retry', 'message': msg})
@@ -708,13 +815,34 @@ def login_view(request):
             messages.error(request, payload['message'])
             return render(request, 'iris_auth_app/login.html', context)
 
+        profile_user = _match_student_login_profile(
+            form_data['student_name'],
+            form_data['usn'],
+            form_data['department'],
+            form_data['semester'],
+            form_data['section'],
+        )
+        if profile_user is None:
+            msg = 'Student details do not match the registered profile.'
+            if is_ajax:
+                return JsonResponse({'status': 'retry', 'message': msg})
+            messages.error(request, msg)
+            return render(request, 'iris_auth_app/login.html', context)
+
         try:
             image = _decode_capture(uploaded_file)
             det_info = _get_detection_payload(image) if is_ajax else None
             if identifier:
                 user = verify_iris_for_user(identifier, image)
-                if user is not None and not user.is_staff and not user.is_superuser and user.is_active:
+                if (
+                    user is not None
+                    and user.pk == profile_user.pk
+                    and not user.is_staff
+                    and not user.is_superuser
+                    and user.is_active
+                ):
                     login(request, user)
+                    _store_student_session_context(request, user)
                     if is_ajax:
                         resp_data = {
                             'status': 'success',
@@ -739,10 +867,10 @@ def login_view(request):
 
             user, failure_reason = identify_user_from_iris_result(image, staff_only=False)
             logger.warning("[LOGIN_EVAL] ident='%s' matched=%s failure_reason=%s is_ajax=%s", identifier, bool(user), failure_reason, is_ajax)
-            if user is not None:
+            if user is not None and user.pk == profile_user.pk:
                 logger.debug("Iris scan successfully matched user_id=%s", user.pk)
-            if user is not None:
                 login(request, user)
+                _store_student_session_context(request, user)
                 if is_ajax:
                     resp_data = {
                         'status': 'success',
@@ -809,8 +937,19 @@ def _has_active_templates(*, staff_only):
     return templates.exists()
 
 
-def _login_render_context(*, staff_only):
-    return {'has_enrolled_accounts': _has_active_templates(staff_only=staff_only)}
+def _login_render_context(*, staff_only, form_data=None):
+    form_data = form_data or {}
+    return {
+        'has_enrolled_accounts': _has_active_templates(staff_only=staff_only),
+        'form_name': form_data.get('student_name', ''),
+        'form_usn': form_data.get('usn', ''),
+        'form_department': form_data.get('department', ''),
+        'form_semester': form_data.get('semester', ''),
+        'form_section': form_data.get('section', ''),
+        'department_choices': DEPARTMENT_CHOICES,
+        'semester_choices': SEMESTER_CHOICES,
+        'section_choices': SECTION_CHOICES,
+    }
 
 
 def _no_template_payload(*, staff_only):
@@ -838,11 +977,319 @@ def _iris_login_failure_message(reason, *, staff_only):
     return 'Iris not recognized. Please try again.'
 
 
+# Demo data helpers: the timetable JSON is the single source of subjects. The
+# subject list is selected by the logged-in student's department, semester and
+# section, then reused by attendance, internal marks and study materials.
+TIMETABLE_COLORS = (
+    {'bg': '#d4edda', 'fg': '#155724', 'border': '#b7dfbb'},
+    {'bg': '#fff3cd', 'fg': '#856404', 'border': '#ffe08a'},
+    {'bg': '#cce5ff', 'fg': '#004085', 'border': '#9fcdff'},
+    {'bg': '#e2e3e5', 'fg': '#383d41', 'border': '#c6c8ca'},
+    {'bg': '#f8d7da', 'fg': '#721c24', 'border': '#f1b0b7'},
+    {'bg': '#e7d8f5', 'fg': '#4a235a', 'border': '#d2b4de'},
+    {'bg': '#fdebd0', 'fg': '#7e5109', 'border': '#f5cba7'},
+)
+
+DEMO_THEORY_ATTENDANCE = ((45, 41), (44, 40), (42, 38), (40, 36), (38, 34), (36, 32))
+DEMO_LAB_ATTENDANCE = ((30, 28), (28, 26), (26, 24))
+
+
+def _student_academic_context(user=None):
+    departments = {choice[0] for choice in DEPARTMENT_CHOICES}
+    semesters = {choice[0] for choice in SEMESTER_CHOICES}
+    sections = {choice[0] for choice in SECTION_CHOICES}
+
+    department = getattr(user, 'department', '') or 'CSE'
+    semester = str(getattr(user, 'semester', '') or '5')
+    section = getattr(user, 'section', '') or 'A'
+
+    if department not in departments:
+        department = 'CSE'
+    if semester not in semesters:
+        semester = '5'
+    if section not in sections or (section == 'B' and department != 'CSE'):
+        section = 'A'
+
+    return {
+        'department': department,
+        'department_label': dict(DEPARTMENT_CHOICES)[department],
+        'semester': semester,
+        'semester_label': dict(SEMESTER_CHOICES)[semester],
+        'section': section,
+        'section_label': dict(SECTION_CHOICES)[section],
+    }
+
+
+def _load_timetable_data():
+    data_path = os.path.join(settings.BASE_DIR, 'iris_auth_app', 'data', 'timetable.json')
+    with open(data_path, 'r', encoding='utf-8-sig') as f:
+        return json.load(f)
+
+
+def _timetable_rows(subjects, section):
+    rows = []
+    section_offset = 0 if section == 'A' else 3
+    for day_index, day in enumerate(('MON', 'TUE', 'WED', 'THU', 'FRI')):
+        cells = []
+        for period in range(7):
+            subject = subjects[(day_index + section_offset + period) % len(subjects)]
+            cells.append({'text': subject, 'color_key': subject, 'span': 1})
+            if period == 3:
+                cells.append({'text': 'LUNCH', 'is_lunch': True})
+        rows.append({'day': day, 'cells': cells})
+    return rows
+
+
+def _timetable_payload(user=None):
+    data = _load_timetable_data()
+    context = _student_academic_context(user)
+    key = f"{context['department']}|{context['semester']}|{context['section']}"
+    timetables = data.get('timetables', {})
+    entry = timetables.get(key) or timetables.get(
+        f"{context['department']}|{context['semester']}|A", {}
+    )
+    subjects = list(entry.get('subjects', []))
+
+    global_colors = data.get('subject_colors', {})
+    subject_colors = {
+        subject: global_colors.get(subject, TIMETABLE_COLORS[index % len(TIMETABLE_COLORS)])
+        for index, subject in enumerate(subjects)
+    }
+
+    return {
+        'title': entry.get('title', data.get('title', 'Timetable')),
+        'subtitle': (
+            f"{context['department_label']} | {context['semester_label']} | "
+            f"{context['section_label']}"
+        ),
+        'slots': data.get('slots', []),
+        'subject_colors': subject_colors,
+        'sections': [{
+            'name': context['section'],
+            'label': context['section_label'],
+            'rows': _timetable_rows(subjects, context['section']) if subjects else [],
+        }],
+        'academic_context': context,
+    }
+
+
+def _timetable_subjects(user=None):
+    """Return the exact subject labels shown on this student's timetable page."""
+    subjects = []
+    for section in _timetable_payload(user).get('sections', []):
+        for row in section.get('rows', []):
+            for cell in row.get('cells', []):
+                if cell.get('is_lunch'):
+                    continue
+                subject = (cell.get('color_key') or '').strip()
+                if subject and subject not in subjects:
+                    subjects.append(subject)
+    return sorted(subjects)
+
+
+def _demo_seed(text):
+    return sum((index + 1) * ord(char) for index, char in enumerate(text))
+
+
+def _demo_attendance_values(subject):
+    seed = _demo_seed(subject)
+    values = DEMO_LAB_ATTENDANCE if 'Laboratory' in subject else DEMO_THEORY_ATTENDANCE
+    return values[seed % len(values)]
+
+
+def _demo_internal_mark_values(subject):
+    seed = _demo_seed(subject)
+    return (20 + seed % 5, 20 + (seed // 5) % 5, 17 + (seed // 25) % 3)
+
+
+def _demo_class_dates(count):
+    current = date(2026, 8, 3)
+    dates = []
+    while len(dates) < count:
+        if current.weekday() < 5:
+            dates.append(current)
+        current += timedelta(days=1)
+    return dates
+
+
+def _demo_absent_indices(total, absent):
+    if absent <= 0:
+        return set()
+    step = max(total // (absent + 1), 1)
+    return {min(step * (index + 1), total - 1) for index in range(absent)}
+
+
+def _ensure_demo_attendance(user):
+    staff = IrisUser.objects.filter(is_staff=True).order_by('id').first()
+    now = timezone.now()
+    entries = []
+
+    for subject in _timetable_subjects(user):
+        total, attended = _demo_attendance_values(subject)
+        if not total:
+            continue
+
+        AttendanceRecord.objects.update_or_create(
+            student=user,
+            subject=subject,
+            defaults={'total_classes': total, 'attended_classes': attended},
+        )
+
+        absent_indices = _demo_absent_indices(total, total - attended)
+        for index, class_date in enumerate(_demo_class_dates(total)):
+            entries.append(AttendanceEntry(
+                student=user,
+                class_name='',
+                subject=subject,
+                date=class_date,
+                status='absent' if index in absent_indices else 'present',
+                marked_by=staff,
+                created_at=now,
+                updated_at=now,
+            ))
+
+    if entries:
+        AttendanceEntry.objects.bulk_create(entries, ignore_conflicts=True)
+
+
+def _student_attendance_rows(user):
+    _ensure_demo_attendance(user)
+    allowed_subjects = set(_timetable_subjects(user))
+    by_subject = {}
+
+    for entry in user.attendance_entries.values('subject', 'status'):
+        subject = entry['subject']
+        if subject not in allowed_subjects:
+            continue
+        if subject not in by_subject:
+            by_subject[subject] = {'subject': subject, 'total': 0, 'attended': 0, 'absent': 0}
+        by_subject[subject]['total'] += 1
+        if entry['status'] == 'present':
+            by_subject[subject]['attended'] += 1
+        else:
+            by_subject[subject]['absent'] += 1
+
+    records = []
+    for subject in sorted(by_subject):
+        row = by_subject[subject]
+        row['percentage'] = round((row['attended'] / row['total']) * 100, 2) if row['total'] else 0
+        records.append(row)
+
+    total_classes = sum(row['total'] for row in records)
+    total_attended = sum(row['attended'] for row in records)
+    total_absent = sum(row['absent'] for row in records)
+    overall = {
+        'total': total_classes,
+        'attended': total_attended,
+        'absent': total_absent,
+        'percentage': round((total_attended / total_classes) * 100, 2) if total_classes else 0,
+    }
+    return records, overall
+
+
+def _ensure_demo_internal_marks(user):
+    now = timezone.now()
+    marks = []
+    for subject in _timetable_subjects(user):
+        ia1, ia2, assignment = _demo_internal_mark_values(subject)
+        for exam_type, max_marks, obtained in (
+            ('IA1', 25, ia1),
+            ('IA2', 25, ia2),
+            ('Assignment', 20, assignment),
+        ):
+            marks.append(InternalMark(
+                student=user,
+                subject=subject,
+                exam_type=exam_type,
+                max_marks=max_marks,
+                obtained_marks=obtained,
+                updated_at=now,
+            ))
+    if marks:
+        InternalMark.objects.bulk_create(marks, ignore_conflicts=True)
+
+
+def _marks_status(percentage):
+    if percentage >= 90:
+        return 'Excellent'
+    if percentage >= 80:
+        return 'Good'
+    if percentage >= 70:
+        return 'Satisfactory'
+    return 'Needs Improvement'
+
+
+def _student_internal_mark_groups(user):
+    _ensure_demo_internal_marks(user)
+    marks = list(user.internal_marks.filter(subject__in=_timetable_subjects(user)))
+    groups = []
+    for subject in sorted({mark.subject for mark in marks}):
+        subject_marks = [mark for mark in marks if mark.subject == subject]
+        total_obtained = sum(mark.obtained_marks for mark in subject_marks)
+        total_max = sum(mark.max_marks for mark in subject_marks)
+        percentage = round((total_obtained / total_max) * 100, 1) if total_max else 0
+        groups.append({
+            'subject': subject,
+            'marks': subject_marks,
+            'total_obtained': total_obtained,
+            'total_max': total_max,
+            'percentage': percentage,
+            'status': _marks_status(percentage),
+        })
+    return groups
+
+
+STUDY_MATERIAL_TEMPLATES = [
+    ('Unit 1 Notes', 'Unit-wise Notes', 'PDF'),
+    ('Unit 2 Notes', 'Unit-wise Notes', 'PDF'),
+    ('Unit 3 Notes', 'Unit-wise Notes', 'PDF'),
+    ('Unit 4 Notes', 'Unit-wise Notes', 'PDF'),
+    ('Lecture Notes', 'Lecture Notes', 'PDF'),
+    ('Presentation Slides', 'PPT', 'PPTX'),
+    ('Question Bank', 'Question Bank', 'PDF'),
+    ('Previous Year Questions', 'Previous Year Questions', 'PDF'),
+    ('Assignment Questions', 'Assignments', 'PDF'),
+    ('Important Questions', 'Important Questions', 'PDF'),
+    ('Reference Material', 'Reference Material', 'PDF'),
+]
+
+
+@login_required(login_url='login')
+def student_study_materials(request):
+    if request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+
+    material_groups = [
+        {
+            'subject': subject,
+            'items': [
+                {
+                    'title': title,
+                    'category': category,
+                    'format': file_format,
+                }
+                for title, category, file_format in STUDY_MATERIAL_TEMPLATES
+            ],
+        }
+        for subject in _timetable_subjects(request.user)
+    ]
+    return render(request, 'iris_auth_app/student_study_materials.html', {
+        'material_groups': material_groups,
+        'academic_context': _student_academic_context(request.user),
+    })
+
+
 @login_required(login_url='login')
 def dashboard(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
-    return render(request, 'iris_auth_app/dashboard.html', {'user': request.user})
+
+    attendance_records, _ = _student_attendance_rows(request.user)
+    return render(request, 'iris_auth_app/dashboard.html', {
+        'user': request.user,
+        'attendance_records': attendance_records,
+        'academic_context': _student_academic_context(request.user),
+    })
 
 
 @login_required(login_url='staff_login')
@@ -857,79 +1304,231 @@ def staff_fees(request):
     if not request.user.is_staff:
         raise PermissionDenied
 
-    from .fees import build_semester_rows, format_inr, load_fee_config
+    from .fees import (
+        build_fee_summary,
+        ensure_semester_fee_record,
+        format_inr,
+        get_current_semester,
+        load_fee_config,
+    )
 
     config = load_fee_config()
-    per_semester = int(config.get('perSemester', 100000))
     students = IrisUser.objects.filter(is_staff=False, is_superuser=False).order_by('display_name', 'username')
 
     semester_filter = (request.GET.get('semester') or '').strip()
     status_filter = (request.GET.get('status') or '').strip()
+    try:
+        selected_semester = int(semester_filter) if semester_filter else None
+    except ValueError:
+        selected_semester = None
 
-    # Determine available semesters for filter
     all_semesters = set()
     student_rows = []
     for student in students:
-        fd = build_semester_rows(student, config)
-        for r in fd['rows']:
-            all_semesters.add(r['semester'])
-        # pick row for selected semester or current semester
-        selected_sem = None
-        if semester_filter:
-            try:
-                selected_sem = int(semester_filter)
-            except ValueError:
-                selected_sem = None
-        target_sem = selected_sem or fd['current_semester']
-        target_row = next((r for r in fd['rows'] if r['semester'] == target_sem), None)
-        if target_row is None:
-            target_row = {
-                'semester': target_sem, 'paid_display': format_inr(0), 'remaining_display': format_inr(per_semester),
-                'status': 'Pending' if target_sem <= fd['current_semester'] else 'Upcoming', 'status_key': 'pending',
-                'paid': 0, 'remaining': per_semester if target_sem <= fd['current_semester'] else 0,
-            }
-        row = {
+        current_semester = get_current_semester(student, config)
+        for semester in range(1, current_semester + 1):
+            all_semesters.add(semester)
+
+        target_semester = selected_semester or current_semester
+        all_semesters.add(target_semester)
+        fee_record = ensure_semester_fee_record(student, target_semester)
+        summary = build_fee_summary(fee_record)
+
+        if status_filter and status_filter != summary['status']:
+            continue
+
+        outstanding = sum(
+            build_fee_summary(ensure_semester_fee_record(student, semester))['remaining']
+            for semester in range(1, current_semester + 1)
+        )
+        student_rows.append({
             'student': student,
-            'current_semester': fd['current_semester'],
-            'target_semester': target_sem,
-            'paid_display': target_row['paid_display'],
-            'remaining_display': target_row['remaining_display'],
-            'status': target_row['status'],
-            'total_outstanding_display': fd['total_outstanding_display'],
-            'total_outstanding': fd['total_outstanding'],
-        }
-        student_rows.append((row, fd))
+            'current_semester': current_semester,
+            'target_semester': target_semester,
+            'fee_record': fee_record,
+            'total_fee_display': summary['total_fee_display'],
+            'paid_display': summary['paid_display'],
+            'remaining_display': summary['remaining_display'],
+            'status': summary['status'],
+            'status_key': summary['status_key'],
+            'due_date': summary['due_date'],
+            'total_outstanding': outstanding,
+            'total_outstanding_display': format_inr(outstanding),
+        })
 
-    # apply status filter
+    # Summary cards use the same records as the visible rows for the selected semester.
+    total_expected = sum(row['fee_record'].amount_due for row in student_rows)
+    total_collected = sum(row['fee_record'].amount_paid for row in student_rows)
+    total_pending = sum(
+        max(row['fee_record'].amount_due - row['fee_record'].amount_paid, 0)
+        for row in student_rows
+    )
+
+    filter_params = {}
+    if semester_filter:
+        filter_params['semester'] = semester_filter
     if status_filter:
-        student_rows = [(r, fd) for (r, fd) in student_rows if r['status'] == status_filter]
+        filter_params['status'] = status_filter
+    filter_query = urlencode(filter_params)
 
-    # summary over filtered students (all due semesters)
-    total_students = len(student_rows)
-    total_expected = 0
-    total_collected = 0
-    total_pending = 0
-    for r, fd in student_rows:
-        for sem_row in fd['rows']:
-            if sem_row['is_due']:
-                total_expected += per_semester
-                total_collected += min(sem_row['paid'], per_semester)
-                total_pending += sem_row['remaining']
+    history_student = IrisUser.objects.filter(
+        id=request.GET.get('student') or -1,
+        is_staff=False,
+        is_superuser=False,
+    ).first()
+    payment_history = []
+    if history_student:
+        payment_history = PaymentRecord.objects.filter(
+            student=history_student
+        ).select_related('recorded_by', 'fee_record').order_by('-date', '-id')
 
     context = {
-        'student_rows': [r for r, _ in student_rows],
+        'student_rows': student_rows,
         'semester_filter': semester_filter,
         'status_filter': status_filter,
+        'filter_query': filter_query,
         'semester_options': sorted(all_semesters),
-        'status_options': ['Paid', 'Partially Paid', 'Pending', 'Upcoming'],
+        'status_options': [choice[0] for choice in FeeRecord.STATUS_CHOICES],
+        'payment_history': payment_history,
+        'history_student': history_student,
         'summary': {
-            'total_students': total_students,
+            'total_students': len(student_rows),
             'total_expected_display': format_inr(total_expected),
             'total_collected_display': format_inr(total_collected),
             'total_pending_display': format_inr(total_pending),
         },
     }
     return render(request, 'iris_auth_app/staff_fees.html', context)
+
+
+@login_required(login_url='staff_login')
+@require_http_methods(["GET"])
+def staff_fee_payment_form(request, student_id, semester):
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+    from .fees import build_fee_summary
+
+    student = get_object_or_404(
+        IrisUser, pk=student_id, is_staff=False, is_superuser=False
+    )
+    fee_record = get_object_or_404(
+        FeeRecord, student=student, semester=semester, fee_type='Semester Fee'
+    )
+    summary = build_fee_summary(fee_record)
+
+    filter_params = {}
+    for key in ('semester', 'status'):
+        value = (request.GET.get(key) or '').strip()
+        if value:
+            filter_params[key] = value
+
+    payment_history = PaymentRecord.objects.filter(
+        student=student
+    ).select_related('recorded_by').order_by('-date', '-id')
+
+    return render(request, 'iris_auth_app/staff_fee_payment_form.html', {
+        'student': student,
+        'fee_record': fee_record,
+        'summary': summary,
+        'remaining_amount': summary['remaining'],
+        'today': timezone.localdate(),
+        'payment_modes': [choice[0] for choice in PaymentRecord.MODE_CHOICES],
+        'payment_history': payment_history,
+        'filter_query': urlencode(filter_params),
+        'filter_semester': filter_params.get('semester', ''),
+        'filter_status': filter_params.get('status', ''),
+    })
+
+
+@login_required(login_url='staff_login')
+@require_http_methods(["POST"])
+def staff_fee_payment_update(request, student_id, semester):
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+    from django.utils.dateparse import parse_date
+
+    from .fees import format_inr, recalculate_fee_record
+
+    student = get_object_or_404(
+        IrisUser, pk=student_id, is_staff=False, is_superuser=False
+    )
+
+    filter_params = {}
+    for field_name, query_key in (('filter_semester', 'semester'), ('filter_status', 'status')):
+        value = (request.POST.get(field_name) or '').strip()
+        if value:
+            filter_params[query_key] = value
+
+    errors = []
+    amount_raw = (request.POST.get('amount') or '').strip()
+    date_raw = (request.POST.get('date') or '').strip()
+    mode = (request.POST.get('mode') or '').strip()
+    receipt_no = (request.POST.get('receipt_no') or '').strip()
+    remarks = (request.POST.get('remarks') or '').strip()
+    mark_full_requested = bool(request.POST.get('mark_full'))
+
+    try:
+        amount = Decimal(amount_raw)
+    except (InvalidOperation, TypeError, ValueError):
+        amount = None
+        if not mark_full_requested:
+            errors.append('Enter a valid payment amount.')
+
+    payment_date = parse_date(date_raw) if date_raw else None
+    if payment_date is None:
+        errors.append('Enter a valid payment date.')
+    elif payment_date > timezone.localdate():
+        errors.append('Payment date cannot be in the future.')
+
+    if mode not in {choice[0] for choice in PaymentRecord.MODE_CHOICES}:
+        errors.append('Choose a valid payment mode.')
+
+    with transaction.atomic():
+        fee_record = FeeRecord.objects.select_for_update().get(
+            student=student, semester=semester, fee_type='Semester Fee'
+        )
+        pending = max(fee_record.amount_due - fee_record.amount_paid, Decimal('0'))
+
+        if mark_full_requested:
+            amount = pending
+
+        if amount is None or amount <= 0:
+            errors.append('Amount must be greater than zero.')
+        elif amount > pending:
+            errors.append(f'Amount cannot exceed the remaining balance ({format_inr(pending)}).')
+
+        if errors:
+            for error in errors:
+                messages.error(request, error)
+            form_url = reverse(
+                'staff_fee_payment_form', args=[student.id, semester]
+            )
+            if filter_params:
+                form_url += '?' + urlencode(filter_params)
+            return redirect(form_url)
+
+        PaymentRecord.objects.create(
+            student=student,
+            fee_record=fee_record,
+            semester=semester,
+            amount=amount,
+            date=payment_date,
+            mode=mode,
+            receipt_no=receipt_no,
+            remarks=remarks,
+            recorded_by=request.user,
+        )
+        recalculate_fee_record(fee_record)
+
+    messages.success(
+        request,
+        f'Payment of {format_inr(amount)} recorded for {student.display_name or student.username}.',
+    )
+    redirect_params = dict(filter_params)
+    redirect_params['student'] = str(student.id)
+    return redirect(reverse('staff_fees') + '?' + urlencode(redirect_params))
 
 
 @login_required(login_url='staff_login')
@@ -1046,27 +1645,12 @@ def student_attendance(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
 
-    entries = request.user.attendance_entries.all().values('subject', 'status')
-    by_subject = {}
-    for e in entries:
-        subject = e['subject']
-        if subject not in by_subject:
-            by_subject[subject] = {'subject': subject, 'total': 0, 'attended': 0, 'absent': 0}
-        by_subject[subject]['total'] += 1
-        if e['status'] == 'present':
-            by_subject[subject]['attended'] += 1
-        else:
-            by_subject[subject]['absent'] += 1
-
-    records = []
-    for subject in sorted(by_subject.keys()):
-        row = by_subject[subject]
-        total = row['total']
-        attended = row['attended']
-        row['percentage'] = round((attended / total) * 100, 2) if total else 0
-        records.append(row)
-
-    return render(request, 'iris_auth_app/student_attendance.html', {'records': records})
+    records, overall = _student_attendance_rows(request.user)
+    return render(request, 'iris_auth_app/student_attendance.html', {
+        'records': records,
+        'overall': overall,
+        'academic_context': _student_academic_context(request.user),
+    })
 
 
 @login_required(login_url='login')
@@ -1091,9 +1675,7 @@ def student_timetable(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
 
-    data_path = os.path.join(settings.BASE_DIR, 'iris_auth_app', 'data', 'timetable.json')
-    with open(data_path, 'r', encoding='utf-8-sig') as f:
-        timetable_data = json.load(f)
+    timetable_data = _timetable_payload(request.user)
 
     subject_colors = timetable_data.get('subject_colors', {})
     # Ensure fallback color keys used in data exist
@@ -1120,6 +1702,7 @@ def student_timetable(request):
         'slots': timetable_data.get('slots', []),
         'sections': sections,
         'subject_colors': subject_colors,
+        'academic_context': timetable_data.get('academic_context'),
     })
 
 
@@ -1135,5 +1718,8 @@ def student_assessments(request):
 def student_internal_marks(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
-    marks = request.user.internal_marks.all()
-    return render(request, 'iris_auth_app/student_internal_marks.html', {'marks': marks})
+    mark_groups = _student_internal_mark_groups(request.user)
+    return render(request, 'iris_auth_app/student_internal_marks.html', {
+        'mark_groups': mark_groups,
+        'academic_context': _student_academic_context(request.user),
+    })

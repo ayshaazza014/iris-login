@@ -973,6 +973,59 @@ select:focus-visible {
   border-color: #cfdee3;
 }
 
+.fee-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.fee-badge.paid {
+  color: #1b5d3a;
+  background: #e6f4ec;
+  border-color: #bcdcc8;
+}
+
+.fee-badge.partial {
+  color: #7a5a12;
+  background: #fbf3dd;
+  border-color: #e6d39b;
+}
+
+.fee-badge.pending {
+  color: #315f7d;
+  background: #eaf2f7;
+  border-color: #bfd5e2;
+}
+
+.fee-badge.overdue {
+  color: #8b2f2f;
+  background: #fbeaea;
+  border-color: #e5bcbc;
+}
+
+.fee-table-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fee-table-actions .primary-btn,
+.fee-table-actions .secondary-btn {
+  padding: 7px 10px;
+  font-size: 0.82rem;
+}
+
+.fee-summary-note {
+  margin: -6px 0 16px;
+  color: var(--campus-muted);
+  font-size: 0.85rem;
+}
+
 .dashboard-shell {
   max-width: 1000px;
 }

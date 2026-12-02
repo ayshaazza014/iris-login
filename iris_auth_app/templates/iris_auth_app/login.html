@@ -29,8 +29,41 @@
         {% csrf_token %}
 
         <div class="input-group">
-            <label for="identifier">Username or Student ID</label>
-            <input id="identifier" type="text" name="identifier" placeholder="Enter username or student ID" autocomplete="off">
+            <label for="student_name">Name</label>
+            <input id="student_name" type="text" name="student_name" placeholder="Registered student name" autocomplete="name" value="{{ form_name|default:'' }}" required>
+        </div>
+
+        <div class="input-group">
+            <label for="usn">USN</label>
+            <input id="usn" type="text" name="usn" placeholder="Enter registered USN" autocomplete="off" value="{{ form_usn|default:'' }}" required>
+        </div>
+
+        <div class="input-group">
+            <label for="department">Department</label>
+            <select id="department" name="department" required>
+                <option value="">Select Department</option>
+                {% for value, label in department_choices %}
+                <option value="{{ value }}" {% if form_department == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label for="semester">Semester</label>
+            <select id="semester" name="semester" required>
+                <option value="">Select Semester</option>
+                {% for value, label in semester_choices %}
+                <option value="{{ value }}" {% if form_semester == value %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+            </select>
+        </div>
+
+        <div class="input-group">
+            <label for="section">Section</label>
+            <select id="section" name="section" required>
+                <option value="A" {% if form_section != 'B' %}selected{% endif %}>Section A</option>
+                <option value="B" class="cse-only-section" {% if form_section == 'B' %}selected{% endif %}>Section B</option>
+            </select>
         </div>
 
         <div class="camera-panel camera-off" id="camera-panel">
@@ -55,10 +88,7 @@
             <button type="button" id="stop-camera" class="stop-link" style="display:none;">Stop camera</button>
             <button type="submit" id="manual-scan-btn" class="primary-btn" disabled>Scan Iris</button>
         </div>
-        <div class="input-group">
-            <label for="capture">Iris image (PNG or JPEG)</label>
-            <input id="capture" type="file" name="capture" accept="image/png,image/jpeg">
-        </div>
+        <input id="capture" type="file" name="capture" accept="image/png,image/jpeg" style="display:none">
 
 
 
@@ -70,4 +100,22 @@
 </div>
 
 <script src="{% static 'iris_auth_app/camera.js' %}?v={% now 'U' %}"></script>
+<script>
+    const departmentSelect = document.getElementById('department');
+    const sectionSelect = document.getElementById('section');
+    const sectionBOption = sectionSelect ? sectionSelect.querySelector('.cse-only-section') : null;
+
+    function updateLoginSectionOptions() {
+        if (!sectionSelect || !sectionBOption) return;
+        const isCse = departmentSelect && departmentSelect.value === 'CSE';
+        sectionBOption.hidden = !isCse;
+        sectionBOption.disabled = !isCse;
+        if (!isCse) sectionSelect.value = 'A';
+    }
+
+    if (departmentSelect) {
+        departmentSelect.addEventListener('change', updateLoginSectionOptions);
+    }
+    updateLoginSectionOptions();
+</script>
 {% endblock %}

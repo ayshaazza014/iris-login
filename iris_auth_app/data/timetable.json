@@ -1,95 +1,820 @@
-﻿{
+{
   "title": "Timetable",
-  "subtitle": "",
+  "subtitle": "Visvesvaraya Technological University",
   "slots": [
-    {"id": "P1", "label": "P1", "time": "09:00 - 09:55"},
-    {"id": "P2", "label": "P2", "time": "09:55 - 10:50"},
-    {"id": "P3", "label": "P3", "time": "11:05 - 12:00"},
-    {"id": "P4", "label": "P4", "time": "12:00 - 12:55"},
-    {"id": "P5", "label": "P5", "time": "12:55 - 01:45", "is_lunch": true},
-    {"id": "P6", "label": "P6", "time": "01:45 - 02:40"},
-    {"id": "P7", "label": "P7", "time": "02:40 - 03:35"},
-    {"id": "P8", "label": "P8", "time": "03:35 - 04:20"}
+    {
+      "id": "P1",
+      "label": "P1",
+      "time": "09:00 - 09:55"
+    },
+    {
+      "id": "P2",
+      "label": "P2",
+      "time": "09:55 - 10:50"
+    },
+    {
+      "id": "P3",
+      "label": "P3",
+      "time": "11:05 - 12:00"
+    },
+    {
+      "id": "P4",
+      "label": "P4",
+      "time": "12:00 - 12:55"
+    },
+    {
+      "id": "P5",
+      "label": "P5",
+      "time": "12:55 - 01:45",
+      "is_lunch": true
+    },
+    {
+      "id": "P6",
+      "label": "P6",
+      "time": "01:45 - 02:40"
+    },
+    {
+      "id": "P7",
+      "label": "P7",
+      "time": "02:40 - 03:35"
+    },
+    {
+      "id": "P8",
+      "label": "P8",
+      "time": "03:35 - 04:20"
+    }
   ],
   "subject_colors": {
-    "TC": {"bg": "#d4edda", "fg": "#155724", "border": "#b7dfbb"},
-    "SE": {"bg": "#fff3cd", "fg": "#856404", "border": "#ffe08a"},
-    "AI": {"bg": "#cce5ff", "fg": "#004085", "border": "#9fcdff"},
-    "CN": {"bg": "#e2e3e5", "fg": "#383d41", "border": "#c6c8ca"},
-    "RM": {"bg": "#f8d7da", "fg": "#721c24", "border": "#f1b0b7"},
-    "ESP": {"bg": "#e7d8f5", "fg": "#4a235a", "border": "#d2b4de"},
-    "EVS": {"bg": "#fdebd0", "fg": "#7e5109", "border": "#f5cba7"},
-    "MP-LAB": {"bg": "#d1f2eb", "fg": "#0e6251", "border": "#a3e4d7"},
-    "WEB-LAB": {"bg": "#d6eaf8", "fg": "#1b4f72", "border": "#aed6f1"},
-    "CN-LAB": {"bg": "#f2f3f4", "fg": "#424949", "border": "#d5d8dc"}
+    "Theory of Computation": {
+      "bg": "#d4edda",
+      "fg": "#155724",
+      "border": "#b7dfbb"
+    },
+    "Software Engineering": {
+      "bg": "#fff3cd",
+      "fg": "#856404",
+      "border": "#ffe08a"
+    },
+    "Artificial Intelligence": {
+      "bg": "#cce5ff",
+      "fg": "#004085",
+      "border": "#9fcdff"
+    },
+    "Computer Networks": {
+      "bg": "#e2e3e5",
+      "fg": "#383d41",
+      "border": "#c6c8ca"
+    },
+    "Database Management Systems": {
+      "bg": "#f8d7da",
+      "fg": "#721c24",
+      "border": "#f1b0b7"
+    },
+    "Operating Systems": {
+      "bg": "#e7d8f5",
+      "fg": "#4a235a",
+      "border": "#d2b4de"
+    },
+    "Web Technology": {
+      "bg": "#fdebd0",
+      "fg": "#7e5109",
+      "border": "#f5cba7"
+    },
+    "Microprocessor Laboratory": {
+      "bg": "#d1f2eb",
+      "fg": "#0e6251",
+      "border": "#a3e4d7"
+    },
+    "Web Technology Laboratory": {
+      "bg": "#d6eaf8",
+      "fg": "#1b4f72",
+      "border": "#aed6f1"
+    },
+    "Computer Networks Laboratory": {
+      "bg": "#f2f3f4",
+      "fg": "#424949",
+      "border": "#d5d8dc"
+    }
   },
-  "sections": [
-    {
-      "name": "A",
-      "label": "",
-      "rows": [
-        {
-          "day": "MON",
-          "cells": [
-            {"text": "MP-LAB-A1(NT) / WEB-LAB-A2(HPC)", "span": 2, "color_key": "LAB"},
-            {"text": "ESP", "color_key": "ESP"},
-            {"text": "TC", "color_key": "TC"},
-            {"text": "LUNCH", "is_lunch": true},
-            {"text": "ESP", "color_key": "ESP"},
-            {"text": "CN", "color_key": "CN"},
-            {"text": "SE", "color_key": "SE"}
-          ]
-        },
-        {
-          "day": "TUE",
-          "cells": [
-            {"text": "SE", "color_key": "SE"},
-            {"text": "TC", "color_key": "TC"},
-            {"text": "CN-LAB(CC-2)", "span": 2, "color_key": "CN-LAB"},
-            {"text": "LUNCH", "is_lunch": true},
-            {"text": "EVS", "color_key": "EVS"},
-            {"text": "AI", "color_key": "AI"},
-            {"text": "CN", "color_key": "CN"}
-          ]
-        },
-        {
-          "day": "WED",
-          "cells": [
-            {"text": "CN", "color_key": "CN"},
-            {"text": "AI", "color_key": "AI"},
-            {"text": "RM", "color_key": "RM"},
-            {"text": "SE", "color_key": "SE"},
-            {"text": "LUNCH", "is_lunch": true},
-            {"text": "EVS", "color_key": "EVS"},
-            {"text": "AI", "color_key": "AI"},
-            {"text": "DEPARTMENT MEETING", "color_key": "NEUTRAL"}
-          ]
-        },
-        {
-          "day": "THU",
-          "cells": [
-            {"text": "AI", "color_key": "AI"},
-            {"text": "TC", "color_key": "TC"},
-            {"text": "SE", "color_key": "SE"},
-            {"text": "TC(T)", "color_key": "TC"},
-            {"text": "LUNCH", "is_lunch": true},
-            {"text": "RM(T)", "color_key": "RM"},
-            {"text": "MP-LAB-A2(NT) / WEB-LAB-A1(HPC)", "span": 2, "color_key": "LAB"}
-          ]
-        },
-        {
-          "day": "FRI",
-          "cells": [
-            {"text": "CN", "color_key": "CN"},
-            {"text": "RM(T)", "color_key": "RM"},
-            {"text": "TC(T)", "color_key": "TC"},
-            {"text": "COUNSELING / YOGA / NSS", "color_key": "NEUTRAL"},
-            {"text": "LUNCH", "is_lunch": true},
-            {"text": "RM", "color_key": "RM"},
-            {"text": "MP-LAB-A1(NOVEL) / MP-LAB-A2(NT)", "span": 2, "color_key": "LAB"}
-          ]
-        }
+  "timetables": {
+    "CSE|1|A": {
+      "title": "1st Semester CSE Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Programming in C",
+        "Basic Electrical Engineering",
+        "Technical English"
+      ]
+    },
+    "CSE|1|B": {
+      "title": "1st Semester CSE Timetable - Section B",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Programming in C",
+        "Basic Electrical Engineering",
+        "Technical English"
+      ]
+    },
+    "CSE|2|A": {
+      "title": "2nd Semester CSE Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Data Structures",
+        "Object Oriented Programming with Java",
+        "Digital Logic Design",
+        "Environmental Studies",
+        "Technical Communication"
+      ]
+    },
+    "CSE|2|B": {
+      "title": "2nd Semester CSE Timetable - Section B",
+      "subjects": [
+        "Mathematics-II",
+        "Data Structures",
+        "Object Oriented Programming with Java",
+        "Digital Logic Design",
+        "Environmental Studies",
+        "Technical Communication"
+      ]
+    },
+    "CSE|3|A": {
+      "title": "3rd Semester CSE Timetable - Section A",
+      "subjects": [
+        "Data Structures with C++",
+        "Database Management Systems",
+        "Operating Systems",
+        "Computer Organization",
+        "Discrete Mathematics",
+        "Python Programming"
+      ]
+    },
+    "CSE|3|B": {
+      "title": "3rd Semester CSE Timetable - Section B",
+      "subjects": [
+        "Data Structures with C++",
+        "Database Management Systems",
+        "Operating Systems",
+        "Computer Organization",
+        "Discrete Mathematics",
+        "Python Programming"
+      ]
+    },
+    "CSE|4|A": {
+      "title": "4th Semester CSE Timetable - Section A",
+      "subjects": [
+        "Design and Analysis of Algorithms",
+        "Software Engineering",
+        "Computer Networks",
+        "Microprocessors",
+        "Formal Languages and Automata Theory",
+        "JAVA Web Programming"
+      ]
+    },
+    "CSE|4|B": {
+      "title": "4th Semester CSE Timetable - Section B",
+      "subjects": [
+        "Design and Analysis of Algorithms",
+        "Software Engineering",
+        "Computer Networks",
+        "Microprocessors",
+        "Formal Languages and Automata Theory",
+        "JAVA Web Programming"
+      ]
+    },
+    "CSE|5|A": {
+      "title": "5th Semester CSE Timetable - Section A",
+      "subjects": [
+        "Artificial Intelligence",
+        "Computer Networks",
+        "Database Management Systems",
+        "Microprocessor Laboratory",
+        "Operating Systems",
+        "Software Engineering",
+        "Theory of Computation",
+        "Web Technology",
+        "Web Technology Laboratory",
+        "Computer Networks Laboratory"
+      ]
+    },
+    "CSE|5|B": {
+      "title": "5th Semester CSE Timetable - Section B",
+      "subjects": [
+        "Artificial Intelligence",
+        "Computer Networks",
+        "Database Management Systems",
+        "Microprocessor Laboratory",
+        "Operating Systems",
+        "Software Engineering",
+        "Theory of Computation",
+        "Web Technology",
+        "Web Technology Laboratory",
+        "Computer Networks Laboratory"
+      ]
+    },
+    "CSE|6|A": {
+      "title": "6th Semester CSE Timetable - Section A",
+      "subjects": [
+        "Machine Learning",
+        "Cloud Computing",
+        "Internet of Things",
+        "Cyber Security",
+        "Distributed Systems",
+        "Data Mining",
+        "Web Services",
+        "Mobile Application Development"
+      ]
+    },
+    "CSE|6|B": {
+      "title": "6th Semester CSE Timetable - Section B",
+      "subjects": [
+        "Machine Learning",
+        "Cloud Computing",
+        "Internet of Things",
+        "Cyber Security",
+        "Distributed Systems",
+        "Data Mining",
+        "Web Services",
+        "Mobile Application Development"
+      ]
+    },
+    "CSE|7|A": {
+      "title": "7th Semester CSE Timetable - Section A",
+      "subjects": [
+        "Artificial Intelligence and Neural Networks",
+        "Big Data Analytics",
+        "Network Security",
+        "Software Testing",
+        "Embedded Systems",
+        "Cloud Computing Laboratory",
+        "Information Retrieval",
+        "Elective"
+      ]
+    },
+    "CSE|7|B": {
+      "title": "7th Semester CSE Timetable - Section B",
+      "subjects": [
+        "Artificial Intelligence and Neural Networks",
+        "Big Data Analytics",
+        "Network Security",
+        "Software Testing",
+        "Embedded Systems",
+        "Cloud Computing Laboratory",
+        "Information Retrieval",
+        "Elective"
+      ]
+    },
+    "CSE|8|A": {
+      "title": "8th Semester CSE Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Advanced Database Systems",
+        "Blockchain Technology",
+        "DevOps",
+        "Entrepreneurship"
+      ]
+    },
+    "CSE|8|B": {
+      "title": "8th Semester CSE Timetable - Section B",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Advanced Database Systems",
+        "Blockchain Technology",
+        "DevOps",
+        "Entrepreneurship"
+      ]
+    },
+    "Civil Engineering|1|A": {
+      "title": "1st Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Basic Civil Engineering",
+        "Engineering Drawing",
+        "Technical English"
+      ]
+    },
+    "Civil Engineering|2|A": {
+      "title": "2nd Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Building Materials",
+        "Construction Technology",
+        "Engineering Geology",
+        "Surveying-I",
+        "Environmental Studies"
+      ]
+    },
+    "Civil Engineering|3|A": {
+      "title": "3rd Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Strength of Materials-I",
+        "Structural Analysis-I",
+        "Surveying-II",
+        "Concrete Technology",
+        "Building Planning and Drawing"
+      ]
+    },
+    "Civil Engineering|4|A": {
+      "title": "4th Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Soil Mechanics",
+        "Hydraulics",
+        "Strength of Materials-II",
+        "Design of Steel Structures",
+        "Highway Engineering",
+        "Quantity Surveying"
+      ]
+    },
+    "Civil Engineering|5|A": {
+      "title": "5th Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Structural Analysis-II",
+        "Design of Reinforced Concrete Structures",
+        "Hydraulics and Hydraulic Machines",
+        "Foundation Engineering",
+        "Construction Management",
+        "Environmental Engineering"
+      ]
+    },
+    "Civil Engineering|6|A": {
+      "title": "6th Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Design of Steel Structures",
+        "Irrigation Engineering",
+        "Highway Pavement Design",
+        "Water Supply and Sanitary Engineering",
+        "Geotechnical Engineering-II",
+        "Project Management"
+      ]
+    },
+    "Civil Engineering|7|A": {
+      "title": "7th Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Advanced Structural Design",
+        "Bridge Engineering",
+        "Tunneling and Underground Structures",
+        "Soil Dynamics",
+        "Earthquake Engineering",
+        "Elective"
+      ]
+    },
+    "Civil Engineering|8|A": {
+      "title": "8th Semester Civil Engineering Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Construction Contracts",
+        "Urban Planning",
+        "Advanced Foundation Engineering"
+      ]
+    },
+    "Mechanical Engineering|1|A": {
+      "title": "1st Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Basic Mechanical Engineering",
+        "Engineering Drawing",
+        "Technical English"
+      ]
+    },
+    "Mechanical Engineering|2|A": {
+      "title": "2nd Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Engineering Mechanics",
+        "Basic Electrical Engineering",
+        "Workshop Technology",
+        "Metallurgy",
+        "Environmental Studies"
+      ]
+    },
+    "Mechanical Engineering|3|A": {
+      "title": "3rd Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Strength of Materials",
+        "Theory of Machines",
+        "Thermal Engineering-I",
+        "Machine Drawing",
+        "Manufacturing Processes"
+      ]
+    },
+    "Mechanical Engineering|4|A": {
+      "title": "4th Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Design of Machine Elements",
+        "Heat Transfer",
+        "Refrigeration and Air Conditioning",
+        "Hydraulic Machines",
+        "Metrology and Measurement",
+        "Management and Entrepreneurship"
+      ]
+    },
+    "Mechanical Engineering|5|A": {
+      "title": "5th Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Thermal Engineering-II",
+        "Dynamics of Machines",
+        "Mechanical Vibrations",
+        "Design of Thermal Systems",
+        "Industrial Engineering",
+        "CAD/CAM"
+      ]
+    },
+    "Mechanical Engineering|6|A": {
+      "title": "6th Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Finite Element Analysis",
+        "Fluid Power Systems",
+        "Refrigeration and Air Conditioning-II",
+        "Production Planning and Control",
+        "Mechatronics",
+        "Advanced Manufacturing"
+      ]
+    },
+    "Mechanical Engineering|7|A": {
+      "title": "7th Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Advanced Machine Design",
+        "Computational Fluid Dynamics",
+        "Robotics",
+        "Condition Monitoring",
+        "Energy Systems",
+        "Elective"
+      ]
+    },
+    "Mechanical Engineering|8|A": {
+      "title": "8th Semester Mechanical Engineering Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Advanced Manufacturing Systems",
+        "Maintenance Engineering",
+        "Total Quality Management"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|1|A": {
+      "title": "1st Semester ECE Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Basic Electronics",
+        "Engineering Drawing",
+        "Technical English"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|2|A": {
+      "title": "2nd Semester ECE Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Electronic Devices and Circuits",
+        "Circuit Theory",
+        "Digital Electronics",
+        "Basic Electrical Engineering",
+        "Environmental Studies"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|3|A": {
+      "title": "3rd Semester ECE Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Analog Electronic Circuits",
+        "Signals and Systems",
+        "Electromagnetic Fields",
+        "Digital Logic Design",
+        "Programming in C"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|4|A": {
+      "title": "4th Semester ECE Timetable - Section A",
+      "subjects": [
+        "Microcontrollers",
+        "Communication Systems",
+        "Linear Integrated Circuits",
+        "Control Systems",
+        "Data Structures",
+        "Network Analysis"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|5|A": {
+      "title": "5th Semester ECE Timetable - Section A",
+      "subjects": [
+        "Digital Signal Processing",
+        "Analog Communication",
+        "Microprocessors and Microcontrollers",
+        "Electronic Measurement and Instrumentation",
+        "Computer Networks",
+        "VLSI Design"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|6|A": {
+      "title": "6th Semester ECE Timetable - Section A",
+      "subjects": [
+        "Digital Communication",
+        "Embedded Systems",
+        "Antennas and Propagation",
+        "Information Theory and Coding",
+        "Integrated Circuits",
+        "Microwave Engineering"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|7|A": {
+      "title": "7th Semester ECE Timetable - Section A",
+      "subjects": [
+        "Wireless Communication",
+        "Image and Video Processing",
+        "RF and Microwave Engineering",
+        "SoC Design",
+        "Optical Communication",
+        "Elective"
+      ]
+    },
+    "Electronics and Communication Engineering (ECE)|8|A": {
+      "title": "8th Semester ECE Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Advanced VLSI",
+        "IoT and Embedded Systems",
+        "Radar Engineering"
+      ]
+    },
+    "Biotechnology|1|A": {
+      "title": "1st Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Introductory Biotechnology",
+        "Engineering Drawing",
+        "Technical English"
+      ]
+    },
+    "Biotechnology|2|A": {
+      "title": "2nd Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Biochemistry",
+        "Cell Biology",
+        "Basic Electrical Engineering",
+        "Microbiology",
+        "Environmental Studies"
+      ]
+    },
+    "Biotechnology|3|A": {
+      "title": "3rd Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Genetics",
+        "Molecular Biology",
+        "Bioprocess Engineering",
+        "Analytical Biochemistry",
+        "Immunology"
+      ]
+    },
+    "Biotechnology|4|A": {
+      "title": "4th Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Microbiology",
+        "Biochemical Engineering",
+        "Genetic Engineering",
+        "Bioanalytical Techniques",
+        "Food Technology",
+        "Fermentation Technology"
+      ]
+    },
+    "Biotechnology|5|A": {
+      "title": "5th Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Bioprocess Engineering-II",
+        "Molecular Cell Biology",
+        "Bioinformatics",
+        "Immunotechnology",
+        "Enzyme Technology",
+        "Downstream Processing"
+      ]
+    },
+    "Biotechnology|6|A": {
+      "title": "6th Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Genomics and Proteomics",
+        "Tissue Engineering",
+        "Biopharmaceutical Technology",
+        "Systems Biology",
+        "Environmental Biotechnology",
+        "Clinical Research"
+      ]
+    },
+    "Biotechnology|7|A": {
+      "title": "7th Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Advanced Genetic Engineering",
+        "Stem Cell Technology",
+        "Computational Biology",
+        "Vaccine Technology",
+        "Industrial Biotechnology",
+        "Elective"
+      ]
+    },
+    "Biotechnology|8|A": {
+      "title": "8th Semester Biotechnology Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Biosafety and Bioethics",
+        "Pharmaceutical Management",
+        "Advanced Bioprocessing"
+      ]
+    },
+    "Internet of Things (IoT)|1|A": {
+      "title": "1st Semester IoT Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Programming in C",
+        "Basic Electronics",
+        "Technical English"
+      ]
+    },
+    "Internet of Things (IoT)|2|A": {
+      "title": "2nd Semester IoT Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Data Structures",
+        "Digital Electronics",
+        "Object Oriented Programming",
+        "Basic Electrical Engineering",
+        "Environmental Studies"
+      ]
+    },
+    "Internet of Things (IoT)|3|A": {
+      "title": "3rd Semester IoT Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Database Management Systems",
+        "Computer Organization",
+        "Operating Systems",
+        "Signals and Systems",
+        "Python Programming"
+      ]
+    },
+    "Internet of Things (IoT)|4|A": {
+      "title": "4th Semester IoT Timetable - Section A",
+      "subjects": [
+        "Microcontrollers",
+        "Computer Networks",
+        "Data Communication",
+        "Digital Signal Processing",
+        "Web Technology",
+        "Embedded Systems"
+      ]
+    },
+    "Internet of Things (IoT)|5|A": {
+      "title": "5th Semester IoT Timetable - Section A",
+      "subjects": [
+        "Internet of Things",
+        "Wireless Sensor Networks",
+        "Embedded Systems Design",
+        "Cloud Computing",
+        "Computer Networks",
+        "IoT Protocols",
+        "Data Analytics",
+        "Edge Computing"
+      ]
+    },
+    "Internet of Things (IoT)|6|A": {
+      "title": "6th Semester IoT Timetable - Section A",
+      "subjects": [
+        "IoT Architecture",
+        "Machine Learning",
+        "Cyber Physical Systems",
+        "Big Data Analytics",
+        "Mobile Application Development",
+        "Security in IoT"
+      ]
+    },
+    "Internet of Things (IoT)|7|A": {
+      "title": "7th Semester IoT Timetable - Section A",
+      "subjects": [
+        "Advanced IoT",
+        "Blockchain",
+        "Fog Computing",
+        "Industrial IoT",
+        "AI for IoT",
+        "Elective"
+      ]
+    },
+    "Internet of Things (IoT)|8|A": {
+      "title": "8th Semester IoT Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Smart Cities",
+        "IoT Product Design",
+        "Entrepreneurship"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|1|A": {
+      "title": "1st Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Mathematics-I",
+        "Engineering Physics",
+        "Engineering Chemistry",
+        "Programming in C",
+        "Basic Electronics",
+        "Technical English"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|2|A": {
+      "title": "2nd Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Mathematics-II",
+        "Data Structures",
+        "Python Programming",
+        "Digital Logic Design",
+        "Basic Electrical Engineering",
+        "Environmental Studies"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|3|A": {
+      "title": "3rd Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Mathematics-III",
+        "Database Management Systems",
+        "Discrete Mathematics",
+        "Probability and Statistics",
+        "Object Oriented Programming",
+        "Operating Systems"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|4|A": {
+      "title": "4th Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Design and Analysis of Algorithms",
+        "Machine Learning Basics",
+        "Linear Algebra",
+        "Computer Networks",
+        "Software Engineering",
+        "Data Visualization"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|5|A": {
+      "title": "5th Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Artificial Intelligence",
+        "Machine Learning",
+        "Database Management Systems",
+        "Python for Data Science",
+        "Probability and Statistics",
+        "Deep Learning",
+        "Data Mining",
+        "Natural Language Processing"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|6|A": {
+      "title": "6th Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Deep Learning",
+        "Reinforcement Learning",
+        "Computer Vision",
+        "Big Data Analytics",
+        "Cloud Computing",
+        "MLOps",
+        "Business Intelligence"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|7|A": {
+      "title": "7th Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Advanced Machine Learning",
+        "Neural Networks",
+        "Robotic Process Automation",
+        "Explainable AI",
+        "AI Ethics",
+        "Elective"
+      ]
+    },
+    "Artificial Intelligence / AI-ML|8|A": {
+      "title": "8th Semester AI-ML Timetable - Section A",
+      "subjects": [
+        "Project Work",
+        "Internship",
+        "Applied AI",
+        "Research Methodology",
+        "Advanced NLP"
       ]
     }
-  ]
+  }
 }

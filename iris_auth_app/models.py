@@ -5,9 +5,39 @@ from django.core.exceptions import ValidationError
 from django.db import models
 
 
+DEPARTMENT_CHOICES = (
+    ('CSE', 'CSE'),
+    ('Civil Engineering', 'Civil Engineering'),
+    ('Mechanical Engineering', 'Mechanical Engineering'),
+    ('Electronics and Communication Engineering (ECE)', 'Electronics and Communication Engineering (ECE)'),
+    ('Biotechnology', 'Biotechnology'),
+    ('Internet of Things (IoT)', 'Internet of Things (IoT)'),
+    ('Artificial Intelligence / AI-ML', 'Artificial Intelligence / AI-ML'),
+)
+
+SEMESTER_CHOICES = (
+    ('1', '1st Semester'),
+    ('2', '2nd Semester'),
+    ('3', '3rd Semester'),
+    ('4', '4th Semester'),
+    ('5', '5th Semester'),
+    ('6', '6th Semester'),
+    ('7', '7th Semester'),
+    ('8', '8th Semester'),
+)
+
+SECTION_CHOICES = (
+    ('A', 'Section A'),
+    ('B', 'Section B'),
+)
+
+
 class IrisUser(AbstractUser):
     display_name = models.CharField(max_length=120, blank=True)
     student_id = models.CharField(max_length=64, unique=True, blank=True, null=True)
+    department = models.CharField(max_length=96, choices=DEPARTMENT_CHOICES, default='CSE')
+    semester = models.CharField(max_length=2, choices=SEMESTER_CHOICES, default='5')
+    section = models.CharField(max_length=1, choices=SECTION_CHOICES, default='A')
     created_at = models.DateTimeField(auto_now_add=True)
 
     def save(self, *args, **kwargs):
@@ -76,19 +106,33 @@ class AttendanceEntry(models.Model):
 
 
 class FeeRecord(models.Model):
+    STATUS_PAID = 'Paid'
+    STATUS_PARTIAL = 'Partial'
+    STATUS_PENDING = 'Pending'
+    STATUS_OVERDUE = 'Overdue'
+    STATUS_CHOICES = [
+        (STATUS_PAID, 'Paid'),
+        (STATUS_PARTIAL, 'Partial'),
+        (STATUS_PENDING, 'Pending'),
+        (STATUS_OVERDUE, 'Overdue'),
+    ]
+
     student = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name='fee_records',
     )
+    semester = models.PositiveIntegerField(blank=True, null=True)
     fee_type = models.CharField(max_length=120)
     amount_due = models.DecimalField(max_digits=10, decimal_places=2)
     amount_paid = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     due_date = models.DateField(blank=True, null=True)
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_PENDING)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ['fee_type']
+        unique_together = [('student', 'semester', 'fee_type')]
+        ordering = ['semester', 'fee_type']
 
     def outstanding_balance(self):
         balance = self.amount_due - self.amount_paid
@@ -97,7 +141,57 @@ class FeeRecord(models.Model):
         return balance
 
     def __str__(self):
-        return f'{self.student.username} - {self.fee_type}: {self.amount_paid}/{self.amount_due}'
+        label = f'{self.student.username} - {self.fee_type}'
+        if self.semester:
+            label += f' (Sem {self.semester})'
+        return f'{label}: {self.amount_paid}/{self.amount_due}'
+
+
+class PaymentRecord(models.Model):
+    MODE_CASH = 'Cash'
+    MODE_UPI = 'UPI'
+    MODE_CARD = 'Card'
+    MODE_BANK_TRANSFER = 'Bank Transfer'
+    MODE_CHOICES = [
+        (MODE_CASH, 'Cash'),
+        (MODE_UPI, 'UPI'),
+        (MODE_CARD, 'Card'),
+        (MODE_BANK_TRANSFER, 'Bank Transfer'),
+    ]
+
+    student = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='fee_payments',
+    )
+    fee_record = models.ForeignKey(
+        FeeRecord,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='payments',
+    )
+    semester = models.PositiveIntegerField()
+    amount = models.DecimalField(max_digits=10, decimal_places=2)
+    date = models.DateField()
+    mode = models.CharField(max_length=20, choices=MODE_CHOICES, default=MODE_CASH)
+    receipt_no = models.CharField(max_length=80, blank=True)
+    remarks = models.TextField(blank=True)
+    recorded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='recorded_fee_payments',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+
+    def __str__(self):
+        receipt = f' ({self.receipt_no})' if self.receipt_no else ''
+        return f'{self.student.username} - Sem {self.semester} - {self.amount}{receipt}'
 
 
 class TimetableEntry(models.Model):

@@ -21,6 +21,11 @@
             <dl class="profile-details">
                 <div><dt>Username</dt><dd>{{ user.username }}</dd></div>
                 <div><dt>Student ID</dt><dd>{{ user.student_id|default:"Not provided" }}</dd></div>
+                <div><dt>Course</dt><dd>B.E./B.Tech {{ academic_context.department_label }}</dd></div>
+                <div><dt>University</dt><dd>Visvesvaraya Technological University</dd></div>
+                <div><dt>Department</dt><dd>{{ academic_context.department_label }}</dd></div>
+                <div><dt>Section</dt><dd>{{ academic_context.section_label }}</dd></div>
+                <div><dt>Semester</dt><dd>{{ academic_context.semester_label }}</dd></div>
                 <div><dt>Account type</dt><dd>Student</dd></div>
             </dl>
             <form method="post" action="{% url 'logout' %}">
@@ -43,14 +48,46 @@
             </div>
             <section class="future-panel">
                 <div><span class="section-eyebrow">CAMPUS SERVICES</span><h2>Your personalized portal</h2></div>
-                <p>Access your attendance, fee structure, timetable, assessments, and internal marks.</p>
+                <p>Access your fee structure, timetable, assessments, and internal marks.</p>
                 <div class="cta-row">
-                    <a href="{% url 'student_attendance' %}" class="primary-btn">Attendance</a>
                     <a href="{% url 'student_fees' %}" class="secondary-btn">Fees</a>
                     <a href="{% url 'student_timetable' %}" class="secondary-btn">Timetable</a>
                     <a href="{% url 'student_assessments' %}" class="secondary-btn">Assessments</a>
                     <a href="{% url 'student_internal_marks' %}" class="secondary-btn">Internal Marks</a>
                 </div>
+            </section>
+
+            <section class="future-panel" style="margin-top: 20px;">
+                <div><span class="section-eyebrow">ATTENDANCE</span><h2>Your attendance</h2></div>
+                <p>Subject-wise attendance recorded by staff. Updates automatically when attendance is marked.</p>
+                {% if attendance_records %}
+                <div style="overflow-x:auto; margin-top:12px;">
+                    <table style="width:100%; border-collapse: collapse;">
+                        <thead>
+                            <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
+                                <th style="padding:10px;">Subject</th>
+                                <th style="padding:10px;">Total Classes Conducted</th>
+                                <th style="padding:10px;">Classes Attended</th>
+                                <th style="padding:10px;">Classes Absent</th>
+                                <th style="padding:10px;">Attendance Percentage</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in attendance_records %}
+                            <tr style="border-bottom:1px solid var(--campus-border);">
+                                <td style="padding:10px; font-weight:600;">{{ record.subject }}</td>
+                                <td style="padding:10px;">{{ record.total }}</td>
+                                <td style="padding:10px;">{{ record.attended }}</td>
+                                <td style="padding:10px;">{{ record.absent }}</td>
+                                <td style="padding:10px;">{{ record.percentage }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <p style="margin-top:12px;">No attendance records available yet. Attendance marked by staff will appear here automatically.</p>
+                {% endif %}
             </section>
         </div>
     </div>

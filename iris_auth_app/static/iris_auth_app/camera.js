@@ -229,9 +229,13 @@ function scanCurrentFrame() {
         formData.append('csrfmiddlewaretoken', csrfInput.value);
       }
 
-      const identifierInput = authForm ? authForm.querySelector('input[name="identifier"]') : null;
-      if (identifierInput && identifierInput.value.trim()) {
-        formData.append('identifier', identifierInput.value.trim());
+      if (authForm) {
+        authForm.querySelectorAll('input[name], select[name], textarea[name]').forEach((field) => {
+          if (['csrfmiddlewaretoken', 'capture', 'ajax'].includes(field.name)) return;
+          if (field.value && field.value.trim()) {
+            formData.append(field.name, field.value.trim());
+          }
+        });
       }
 
       const targetUrl = (authForm && authForm.action) ? authForm.action : window.location.pathname;

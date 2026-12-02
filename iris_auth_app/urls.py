@@ -11,6 +11,16 @@ urlpatterns = [
     path('staff/dashboard/', views.staff_dashboard, name='staff_dashboard'),
     path('staff/attendance/', views.staff_attendance, name='staff_attendance'),
     path('staff/fees/', views.staff_fees, name='staff_fees'),
+    path(
+        'staff/fees/<int:student_id>/<int:semester>/update/',
+        views.staff_fee_payment_form,
+        name='staff_fee_payment_form',
+    ),
+    path(
+        'staff/fees/<int:student_id>/<int:semester>/payment/',
+        views.staff_fee_payment_update,
+        name='staff_fee_payment_update',
+    ),
     path('staff/re-enroll/', views.staff_reenroll_view, name='staff_reenroll'),
     path('verify-iris/', views.verify_iris, name='verify_iris'),
     path('dashboard/', views.dashboard, name='dashboard'),
@@ -19,5 +29,6 @@ urlpatterns = [
     path('timetable/', views.student_timetable, name='student_timetable'),
     path('assessments/', views.student_assessments, name='student_assessments'),
     path('internal-marks/', views.student_internal_marks, name='student_internal_marks'),
+    path('study-materials/', views.student_study_materials, name='student_study_materials'),
     path('logout/', views.logout_view, name='logout'),
 ]

@@ -1,11 +1,17 @@
 ﻿import json
 import os
+from datetime import timedelta
 from decimal import Decimal
 
 from django.conf import settings
+from django.db.models import Sum
+from django.utils import timezone
+
+from .models import FeeRecord, PaymentRecord
 
 
 DEFAULT_PER_SEMESTER = 100000
+SEMESTER_FEE_TYPE = 'Semester Fee'
 
 
 def load_fee_config():
@@ -121,4 +127,92 @@ def build_semester_rows(user, config):
         'total_outstanding_display': format_inr(total_outstanding),
         'per_semester': per_semester,
         'per_semester_display': format_inr(per_semester),
+    }
+
+
+def _as_decimal(value):
+    try:
+        return Decimal(str(value or 0))
+    except (TypeError, ValueError):
+        return Decimal('0')
+
+
+def calculate_fee_status(amount_due, amount_paid, due_date=None, today=None):
+    """Return (display status, CSS key) from the same numbers shown in the UI."""
+    due = _as_decimal(amount_due)
+    paid = _as_decimal(amount_paid)
+    remaining = max(due - paid, Decimal('0'))
+    today = today or timezone.localdate()
+
+    if remaining <= 0:
+        return FeeRecord.STATUS_PAID, 'paid'
+    if due_date and due_date < today:
+        return FeeRecord.STATUS_OVERDUE, 'overdue'
+    if paid > 0:
+        return FeeRecord.STATUS_PARTIAL, 'partial'
+    return FeeRecord.STATUS_PENDING, 'pending'
+
+
+def recalculate_fee_record(fee_record, *, save=True):
+    """Recalculate a fee record from its payment records and optionally persist it."""
+    paid = PaymentRecord.objects.filter(fee_record=fee_record).aggregate(
+        total=Sum('amount')
+    )['total'] or Decimal('0')
+    status, status_key = calculate_fee_status(
+        fee_record.amount_due, paid, fee_record.due_date
+    )
+
+    fee_record.amount_paid = paid
+    fee_record.status = status
+    if save:
+        fee_record.save(update_fields=['amount_paid', 'status', 'updated_at'])
+
+    return build_fee_summary(fee_record, paid=paid, status=status, status_key=status_key)
+
+
+def get_current_semester(user, config):
+    """Return the configured current semester, defaulting to one."""
+    entry = _find_student_entry(config, user) or {}
+    try:
+        return max(int(entry.get('current_semester', 1) or 1), 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def ensure_semester_fee_record(student, semester):
+    """Get (or lazily create) the single fee record used by the staff fee page."""
+    fee_record, _ = FeeRecord.objects.get_or_create(
+        student=student,
+        semester=semester,
+        fee_type=SEMESTER_FEE_TYPE,
+        defaults={
+            'amount_due': Decimal(DEFAULT_PER_SEMESTER),
+            'due_date': timezone.localdate() + timedelta(days=30),
+            'amount_paid': Decimal('0'),
+            'status': FeeRecord.STATUS_PENDING,
+        },
+    )
+    return fee_record
+
+
+def build_fee_summary(fee_record, *, paid=None, status=None, status_key=None):
+    """Build one consistent summary dict for a semester fee record."""
+    due = _as_decimal(fee_record.amount_due)
+    paid = _as_decimal(fee_record.amount_paid if paid is None else paid)
+    remaining = max(due - paid, Decimal('0'))
+    if status is None or status_key is None:
+        status, status_key = calculate_fee_status(due, paid, fee_record.due_date)
+
+    return {
+        'fee_record': fee_record,
+        'semester': fee_record.semester,
+        'total_fee': due,
+        'total_fee_display': format_inr(due),
+        'paid': paid,
+        'paid_display': format_inr(paid),
+        'remaining': remaining,
+        'remaining_display': format_inr(remaining),
+        'due_date': fee_record.due_date,
+        'status': status,
+        'status_key': status_key,
     }

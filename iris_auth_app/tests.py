@@ -37,6 +37,16 @@ def make_sample_eye_capture():
     )
 
 
+def login_profile(name='Demo Student', usn='S-DEMO', department='CSE', semester='5', section='A'):
+    return {
+        'student_name': name,
+        'usn': usn,
+        'department': department,
+        'semester': semester,
+        'section': section,
+    }
+
+
 class IrisTemplateModelTests(TestCase):
     def test_image_without_a_detectable_eye_is_rejected(self):
         with self.assertRaisesMessage(ValidationError, 'No eye was detected'):
@@ -121,6 +131,9 @@ class IrisTemplateModelTests(TestCase):
                     'username': 'new-iris-user',
                     'display_name': 'New Iris User',
                     'student_id': 'S-9999',
+                    'student_department': 'CSE',
+                    'student_semester': '5',
+                    'student_section': 'A',
                     'capture': make_capture(),
                 },
             )
@@ -140,6 +153,9 @@ class IrisTemplateModelTests(TestCase):
                 'username': 'sample-eye-user',
                 'display_name': 'Sample Eye User',
                 'student_id': 'S-SAMPLE-EYE',
+                'student_department': 'CSE',
+                'student_semester': '5',
+                'student_section': 'A',
                 'capture': make_sample_eye_capture(),
             },
         )
@@ -150,27 +166,63 @@ class IrisTemplateModelTests(TestCase):
         self.assertTrue(stored_code.size)
         self.assertTrue(stored_mask.any())
 
-        response = client.post('/login/', {'capture': make_sample_eye_capture()})
+        response = client.post('/login/', {
+            **login_profile('Sample Eye User', 'S-SAMPLE-EYE'),
+            'capture': make_sample_eye_capture(),
+        })
 
         self.assertRedirects(response, '/dashboard/')
         self.assertEqual(int(client.session['_auth_user_id']), user.pk)
 
-    def test_student_login_page_has_no_identity_fields(self):
+    def test_student_login_rejects_mismatched_registered_details(self):
+        user = IrisUser.objects.create_user(
+            username='profile-mismatch-user',
+            password=None,
+            display_name='Profile Mismatch User',
+            student_id='S-PROFILE',
+            department='CSE',
+            semester='5',
+            section='A',
+        )
+        code = np.zeros((8, 64), dtype=np.uint8)
+        mask = np.ones((8, 64), dtype=np.uint8)
+        IrisTemplate.create_for_user(
+            user,
+            code,
+            mask,
+            encoding_version=TEMPLATE_ENCODING_VERSION,
+        )
+        client = Client()
+
+        with (
+            patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
+            patch('iris_auth_app.services.compare_templates', return_value=0.0),
+        ):
+            response = client.post('/login/', {
+                **login_profile('Profile Mismatch User', 'S-PROFILE', department='Civil Engineering'),
+                'capture': make_capture(),
+            })
+
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('_auth_user_id', client.session)
+        self.assertContains(response, 'Student details do not match the registered profile.')
+
+    def test_student_login_page_has_required_identity_fields(self):
         response = self.client.get('/login/')
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Student Login')
         self.assertContains(response, '>Scan Iris<')
-        self.assertContains(
-            response,
-            '<input id="capture" type="file" name="capture" accept="image/png,image/jpeg">',
-        )
+        for field_name in ('student_name', 'usn', 'department', 'semester', 'section'):
+            self.assertContains(response, f'name="{field_name}"')
+        for semester in range(1, 9):
+            self.assertContains(response, f'value="{semester}"')
+        self.assertContains(response, 'class="cse-only-section"')
         self.assertContains(response, 'Choose an iris image below, or optionally use the camera.')
         self.assertContains(response, 'href="/register/"')
         self.assertContains(response, 'Register')
         self.assertNotContains(response, 'name="username"')
         self.assertNotContains(response, 'name="password"')
-        self.assertNotContains(response, 'name="student_id"')
         self.assertNotContains(response, 'name="email"')
 
     def test_registration_page_allows_image_upload_without_camera(self):
@@ -209,6 +261,9 @@ class IrisTemplateModelTests(TestCase):
                     'username': 'rolled-back-user',
                     'display_name': 'Rolled Back',
                     'student_id': 'S-ROLLBACK',
+                    'student_department': 'CSE',
+                    'student_semester': '5',
+                    'student_section': 'A',
                     'capture': make_capture(),
                 },
             )
@@ -225,6 +280,9 @@ class IrisTemplateModelTests(TestCase):
                 'username': 'duplicate-user',
                 'display_name': 'Duplicate',
                 'student_id': 'S-OTHER',
+                'student_department': 'CSE',
+                'student_semester': '5',
+                'student_section': 'A',
             },
         )
 
@@ -240,6 +298,9 @@ class IrisTemplateModelTests(TestCase):
                 'username': 'new-account-same-id',
                 'display_name': 'Existing Student ID',
                 'student_id': 's-existing-id',
+                'student_department': 'CSE',
+                'student_semester': '5',
+                'student_section': 'A',
                 'capture': make_capture(),
             },
         )
@@ -251,7 +312,11 @@ class IrisTemplateModelTests(TestCase):
         user = IrisUser.objects.create_user(
             username='scan-user',
             password=None,
+            display_name='Scan User',
             student_id='S-SCAN',
+            department='CSE',
+            semester='5',
+            section='A',
         )
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
@@ -267,7 +332,10 @@ class IrisTemplateModelTests(TestCase):
             patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
             patch('iris_auth_app.services.compare_templates', return_value=0.0),
         ):
-            response = client.post('/login/', {'capture': make_capture()})
+            response = client.post('/login/', {
+                **login_profile('Scan User', 'S-SCAN'),
+                'capture': make_capture(),
+            })
 
         self.assertRedirects(response, '/dashboard/')
         self.assertEqual(int(client.session['_auth_user_id']), user.pk)
@@ -276,7 +344,11 @@ class IrisTemplateModelTests(TestCase):
         user = IrisUser.objects.create_user(
             username='scan-no-match',
             password=None,
+            display_name='No Match User',
             student_id='S-NOMATCH',
+            department='CSE',
+            semester='5',
+            section='A',
         )
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
@@ -292,7 +364,10 @@ class IrisTemplateModelTests(TestCase):
             patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
             patch('iris_auth_app.services.compare_templates', return_value=1.0),
         ):
-            response = client.post('/login/', {'capture': make_capture()})
+            response = client.post('/login/', {
+                **login_profile('No Match User', 'S-NOMATCH'),
+                'capture': make_capture(),
+            })
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', client.session)
@@ -301,8 +376,16 @@ class IrisTemplateModelTests(TestCase):
     def test_scan_only_login_rejects_ambiguous_match(self):
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
-        for username in ('ambiguous-one', 'ambiguous-two'):
-            user = IrisUser.objects.create_user(username=username, password=None)
+        for index, username in enumerate(('ambiguous-one', 'ambiguous-two')):
+            user = IrisUser.objects.create_user(
+                username=username,
+                password=None,
+                display_name='Ambiguous User',
+                student_id=f'S-AMBIGUOUS-{index}',
+                department='CSE',
+                semester='5',
+                section='A',
+            )
             IrisTemplate.create_for_user(
                 user,
                 code,
@@ -315,7 +398,10 @@ class IrisTemplateModelTests(TestCase):
             patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
             patch('iris_auth_app.services.compare_templates', return_value=0.0),
         ):
-            response = client.post('/login/', {'capture': make_capture()})
+            response = client.post('/login/', {
+                **login_profile('Ambiguous User', 'S-AMBIGUOUS-0'),
+                'capture': make_capture(),
+            })
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', client.session)
@@ -353,6 +439,15 @@ class IrisTemplateModelTests(TestCase):
         self.assertEqual(reason, 'no_templates')
 
     def test_student_login_does_not_authenticate_a_matching_staff_template(self):
+        IrisUser.objects.create_user(
+            username='student-without-template',
+            password=None,
+            display_name='Student Without Template',
+            student_id='S-NO-TEMPLATE',
+            department='CSE',
+            semester='5',
+            section='A',
+        )
         staff = IrisUser.objects.create_user(username='staff-only-match', is_staff=True)
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
@@ -367,14 +462,25 @@ class IrisTemplateModelTests(TestCase):
             patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
             patch('iris_auth_app.services.compare_templates', return_value=0.0),
         ):
-            response = self.client.post('/login/', {'capture': make_capture()})
+            response = self.client.post('/login/', {
+                **login_profile('Student Without Template', 'S-NO-TEMPLATE'),
+                'capture': make_capture(),
+            })
 
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'No compatible student iris templates are enrolled.')
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_scan_only_login_ignores_previous_pipeline_templates(self):
-        user = IrisUser.objects.create_user(username='old-pipeline-user', password=None)
+        user = IrisUser.objects.create_user(
+            username='old-pipeline-user',
+            password=None,
+            display_name='Old Pipeline User',
+            student_id='S-OLD-PIPELINE',
+            department='CSE',
+            semester='5',
+            section='A',
+        )
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
         IrisTemplate.create_for_user(user, code, mask, encoding_version='gabor-v1')
@@ -384,7 +490,10 @@ class IrisTemplateModelTests(TestCase):
             patch('iris_auth_app.services.extract_template_from_image', return_value=(code, mask)),
             patch('iris_auth_app.services.compare_templates', return_value=0.0),
         ):
-            response = client.post('/login/', {'capture': make_capture()})
+            response = client.post('/login/', {
+                **login_profile('Old Pipeline User', 'S-OLD-PIPELINE'),
+                'capture': make_capture(),
+            })
 
         self.assertEqual(response.status_code, 200)
         self.assertNotIn('_auth_user_id', client.session)
@@ -880,6 +989,9 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
             username='verified_student',
             student_id='STU-999',
             display_name='Verified Student',
+            department='CSE',
+            semester='5',
+            section='A',
         )
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
@@ -891,6 +1003,7 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
             patch('iris_auth_app.services.compare_templates', return_value=0.0),
         ):
             response = self.client.post('/login/', {
+                **login_profile('Verified Student', 'STU-999'),
                 'identifier': 'verified_student',
                 'capture': make_capture(),
             })
@@ -900,6 +1013,7 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
             self.client.logout()
 
             response = self.client.post('/login/', {
+                **login_profile('Verified Student', 'STU-999'),
                 'identifier': 'STU-999',
                 'capture': make_capture(),
             })
@@ -909,7 +1023,11 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
     def test_login_view_1_to_1_verification_mismatch(self):
         student = IrisUser.objects.create_user(
             username='mismatched_student',
+            display_name='Mismatched Student',
             student_id='STU-888',
+            department='CSE',
+            semester='5',
+            section='A',
         )
         code = np.zeros((8, 64), dtype=np.uint8)
         mask = np.ones((8, 64), dtype=np.uint8)
@@ -921,11 +1039,13 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
             patch('iris_auth_app.services.compare_templates', return_value=0.8),
         ):
             response = self.client.post('/login/', {
+                **login_profile('Mismatched Student', 'STU-888'),
                 'identifier': 'mismatched_student',
                 'capture': make_capture(),
             })
             self.assertEqual(response.status_code, 200)
             self.assertNotIn('_auth_user_id', self.client.session)
+            self.assertContains(response, 'Iris not recognized. Please try again.')
 
     def test_login_view_1_to_1_verification_rejects_staff_account(self):
         staff = IrisUser.objects.create_user(
@@ -1133,6 +1253,9 @@ class SecurityAndAuthenticationHardeningTests(TestCase):
                 'username': 'newuser',
                 'display_name': 'New User',
                 'student_id': 'S-9999',
+                'student_department': 'CSE',
+                'student_semester': '5',
+                'student_section': 'A',
                 'capture': make_capture(),
             })
             self.assertEqual(response.status_code, 200)

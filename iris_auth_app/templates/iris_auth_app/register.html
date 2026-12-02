@@ -21,45 +21,76 @@
 
     <div id="camera-status" class="message-box info" role="status" aria-live="polite">Upload an iris image below, or optionally use the camera.</div>
 
+    {% if can_register_staff %}
+    <div class="message-box info" role="status">
+        Admin: to register a staff account, use the <a href="{% url 'staff_register' %}"><strong>Staff Registration</strong></a> page.
+    </div>
+    {% endif %}
+
     <form id="auth-form" method="post" enctype="multipart/form-data" class="form-grid">
         {% csrf_token %}
         <div class="input-group">
             <label for="role">Register As</label>
             <select id="role" name="role" required>
-                <option value="student" selected>Student</option>
-                <option value="staff">Staff</option>
+                <option value="student" {% if selected_role != 'staff' %}selected{% endif %}>Student</option>
+                <option value="staff" {% if selected_role == 'staff' %}selected{% endif %}>Staff</option>
             </select>
         </div>
 
         <div class="input-group">
             <label for="username">Username</label>
-            <input id="username" type="text" name="username" autocomplete="username" placeholder="e.g. student_001 or staff_001" required>
+            <input id="username" type="text" name="username" autocomplete="username" placeholder="e.g. student_001 or staff_001" value="{{ form_username|default:'' }}" required>
         </div>
 
         <div class="input-group">
             <label for="display_name">Display name</label>
-            <input id="display_name" type="text" name="display_name" autocomplete="name" placeholder="Full Name" required>
+            <input id="display_name" type="text" name="display_name" autocomplete="name" placeholder="Full Name" value="{{ form_display_name|default:'' }}" required>
         </div>
 
         <div id="student-fields">
             <div class="input-group">
                 <label for="student_id">Student ID</label>
-                <input id="student_id" type="text" name="student_id" placeholder="S-1001">
+                <input id="student_id" type="text" name="student_id" placeholder="S-1001" value="{{ form_student_id|default:'' }}">
+            </div>
+            <div class="input-group">
+                <label for="student_department">Department</label>
+                <select id="student_department" name="student_department" required>
+                    <option value="">Select Department</option>
+                    {% for value, label in department_choices %}
+                    <option value="{{ value }}" {% if form_student_department == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="student_semester">Semester</label>
+                <select id="student_semester" name="student_semester" required>
+                    <option value="">Select Semester</option>
+                    {% for value, label in semester_choices %}
+                    <option value="{{ value }}" {% if form_semester == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="student_section">Section</label>
+                <select id="student_section" name="student_section" required>
+                    <option value="A" {% if form_section != 'B' %}selected{% endif %}>Section A</option>
+                    <option value="B" class="cse-only-section" {% if form_section == 'B' %}selected{% endif %}>Section B</option>
+                </select>
             </div>
         </div>
 
         <div id="staff-fields" style="display:none;">
             <div class="input-group">
                 <label for="employee_id">Employee ID</label>
-                <input id="employee_id" type="text" name="employee_id" placeholder="E-1001">
+                <input id="employee_id" type="text" name="employee_id" placeholder="E-1001" value="{{ form_employee_id|default:'' }}">
             </div>
             <div class="input-group">
                 <label for="department">Department</label>
-                <input id="department" type="text" name="department" placeholder="e.g. Administration">
+                <input id="department" type="text" name="department" placeholder="e.g. Administration" value="{{ form_department|default:'' }}">
             </div>
             <div class="input-group">
                 <label for="email">Email (optional)</label>
-                <input id="email" type="email" name="email" autocomplete="email" placeholder="staff@example.com">
+                <input id="email" type="email" name="email" autocomplete="email" placeholder="staff@example.com" value="{{ form_email|default:'' }}">
             </div>
         </div>
 
@@ -73,14 +104,10 @@
             <button type="button" id="retake-image" class="ghost-btn">Retake</button>
         </div>
 
-        <div class="input-group">
-            <label for="capture">Enrollment iris image (PNG or JPEG)</label>
-            <input id="capture" type="file" name="capture" accept="image/png,image/jpeg" required>
-        </div>
+        <input id="capture" type="file" name="capture" accept="image/png,image/jpeg" style="display:none">
 
         <div class="form-actions">
             <button type="submit" class="primary-btn">Create Account &amp; Enroll Iris</button>
-            <a href="{% url 'login' %}" class="secondary-btn">Login</a>
         </div>
     </form>
 </div>
@@ -92,25 +119,70 @@
     const staffFields = document.getElementById('staff-fields');
     const studentIdInput = document.getElementById('student_id');
     const employeeIdInput = document.getElementById('employee_id');
+    const studentDepartment = document.getElementById('student_department');
+    const studentSemester = document.getElementById('student_semester');
+    const studentSection = document.getElementById('student_section');
+    const sectionBOption = studentSection ? studentSection.querySelector('.cse-only-section') : null;
+
+    function updateSectionOptions() {
+        if (!studentSection || !sectionBOption) return;
+        const isCse = studentDepartment && studentDepartment.value === 'CSE';
+        sectionBOption.hidden = !isCse;
+        sectionBOption.disabled = !isCse;
+        if (!isCse) studentSection.value = 'A';
+    }
 
     function toggleRoleFields() {
         if (!roleSelect) return;
-        if (roleSelect.value === 'staff') {
+        const isStaff = roleSelect.value === 'staff';
+        if (isStaff) {
             studentFields.style.display = 'none';
             staffFields.style.display = 'block';
             if (studentIdInput) studentIdInput.removeAttribute('required');
+            if (studentDepartment) studentDepartment.removeAttribute('required');
+            if (studentSemester) studentSemester.removeAttribute('required');
+            if (studentSection) studentSection.removeAttribute('required');
             if (employeeIdInput) employeeIdInput.removeAttribute('required');
         } else {
             studentFields.style.display = 'block';
             staffFields.style.display = 'none';
             if (studentIdInput) studentIdInput.setAttribute('required', 'required');
+            if (studentDepartment) studentDepartment.setAttribute('required', 'required');
+            if (studentSemester) studentSemester.setAttribute('required', 'required');
+            if (studentSection) studentSection.setAttribute('required', 'required');
             if (employeeIdInput) employeeIdInput.removeAttribute('required');
+            updateSectionOptions();
         }
     }
 
     if (roleSelect) {
         roleSelect.addEventListener('change', toggleRoleFields);
     }
+    if (studentDepartment) {
+        studentDepartment.addEventListener('change', updateSectionOptions);
+    }
     toggleRoleFields();
+
+    const authForm = document.getElementById('auth-form');
+    if (authForm) {
+        authForm.addEventListener('submit', function (event) {
+            if (roleSelect && roleSelect.value === 'staff') return;
+            updateSectionOptions();
+            if (
+                studentDepartment && studentSemester && studentSection &&
+                (!studentDepartment.value || !studentSemester.value || !studentSection.value)
+            ) {
+                const status = document.getElementById('camera-status');
+                if (status) status.textContent = 'Please select Department, Semester, and Section.';
+                event.preventDefault();
+                return;
+            }
+            if (studentDepartment && studentDepartment.value !== 'CSE' && studentSection && studentSection.value === 'B') {
+                const status = document.getElementById('camera-status');
+                if (status) status.textContent = 'Section B is available only for CSE students.';
+                event.preventDefault();
+            }
+        });
+    }
 </script>
 {% endblock %}

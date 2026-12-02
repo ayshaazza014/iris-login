@@ -1,0 +1,147 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Update Payment | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <span class="section-eyebrow">STAFF PORTAL</span>
+            <h1>Update Payment</h1>
+            <p>Record a payment for {{ student.display_name|default:student.username }}.</p>
+        </div>
+        <a href="{% url 'staff_fees' %}?{{ filter_query }}" class="secondary-btn">Back to Fees</a>
+    </header>
+
+    <article class="future-panel" style="margin-bottom:20px;">
+        <div class="dashboard-grid">
+            <article class="metric">
+                <div class="metric-label">Student</div>
+                <div class="metric-value" style="font-size:1.1rem;">{{ student.display_name|default:student.username }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Semester</div>
+                <div class="metric-value">{{ summary.semester }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Total Fee</div>
+                <div class="metric-value">{{ summary.total_fee_display }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Already Paid</div>
+                <div class="metric-value">{{ summary.paid_display }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Remaining</div>
+                <div class="metric-value">{{ summary.remaining_display }}</div>
+            </article>
+            <article class="metric">
+                <div class="metric-label">Status</div>
+                <div class="metric-value"><span class="fee-badge {{ summary.status_key }}">{{ summary.status }}</span></div>
+            </article>
+        </div>
+        <p class="fee-summary-note">Due date: {{ summary.due_date|date:"d M Y"|default:"Not set" }}</p>
+    </article>
+
+    <article class="future-panel">
+        <form method="post" action="{% url 'staff_fee_payment_update' student.id summary.semester %}?{{ filter_query }}">
+            {% csrf_token %}
+            <input type="hidden" name="filter_semester" value="{{ filter_semester }}">
+            <input type="hidden" name="filter_status" value="{{ filter_status }}">
+            <div class="input-group">
+                <label for="amount">Amount Being Paid Now</label>
+                <input id="amount" name="amount" type="number" min="0.01" step="0.01" max="{{ summary.remaining }}" data-remaining="{{ summary.remaining }}" required>
+            </div>
+            <div class="input-group">
+                <label for="mark-full">
+                    <input id="mark-full" name="mark_full" type="checkbox">
+                    Mark as fully paid
+                </label>
+                <button type="button" id="fill-remaining" class="secondary-btn">Fill remaining amount</button>
+            </div>
+            <div class="input-group">
+                <label for="date">Payment Date</label>
+                <input id="date" name="date" type="date" value="{{ today|date:'Y-m-d' }}" required>
+            </div>
+            <div class="input-group">
+                <label for="mode">Payment Mode</label>
+                <select id="mode" name="mode" required>
+                    {% for mode in payment_modes %}
+                    <option value="{{ mode }}">{{ mode }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="receipt_no">Receipt / Reference Number (optional)</label>
+                <input id="receipt_no" name="receipt_no" type="text" maxlength="80">
+            </div>
+            <div class="input-group">
+                <label for="remarks">Remarks</label>
+                <textarea id="remarks" name="remarks" rows="3"></textarea>
+            </div>
+            <div class="form-actions">
+                <button type="submit" class="primary-btn">Save Payment</button>
+                <a href="{% url 'staff_fees' %}?{{ filter_query }}" class="secondary-btn">Cancel</a>
+            </div>
+        </form>
+    </article>
+
+    <article class="future-panel" style="margin-top:20px;">
+        <h2 class="section-subtitle">Payment History</h2>
+        {% if payment_history %}
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
+                        <th style="padding:10px;">Date</th>
+                        <th style="padding:10px;">Semester</th>
+                        <th style="padding:10px;">Amount</th>
+                        <th style="padding:10px;">Mode</th>
+                        <th style="padding:10px;">Receipt / Reference</th>
+                        <th style="padding:10px;">Recorded By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for payment in payment_history %}
+                    <tr style="border-bottom:1px solid var(--campus-border);">
+                        <td style="padding:10px;">{{ payment.date|date:"d M Y" }}</td>
+                        <td style="padding:10px;">{{ payment.semester }}</td>
+                        <td style="padding:10px;">{{ payment.amount }}</td>
+                        <td style="padding:10px;">{{ payment.mode }}</td>
+                        <td style="padding:10px;">{{ payment.receipt_no|default:"-" }}</td>
+                        <td style="padding:10px;">{{ payment.recorded_by.display_name|default:payment.recorded_by.username|default:"Imported" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>No payments recorded for this student yet.</p>
+        {% endif %}
+    </article>
+</section>
+
+<script>
+(function () {
+    const amountInput = document.getElementById('amount');
+    const markFull = document.getElementById('mark-full');
+    const fillButton = document.getElementById('fill-remaining');
+    if (!amountInput) return;
+
+    function fillRemaining() {
+        amountInput.value = amountInput.dataset.remaining || '0';
+    }
+
+    if (markFull) {
+        markFull.addEventListener('change', function () {
+            if (this.checked) {
+                fillRemaining();
+            } else {
+                amountInput.value = '';
+            }
+        });
+    }
+    if (fillButton) {
+        fillButton.addEventListener('click', fillRemaining);
+    }
+})();
+</script>
+{% endblock %}

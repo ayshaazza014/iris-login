@@ -36,12 +36,13 @@
         </form>
     </article>
 
-    <div class="dashboard-grid" style="margin-bottom:16px;">
+    <div class="dashboard-grid" style="margin-bottom:6px;">
         <article class="metric"><div class="metric-label">Total Students</div><div class="metric-value">{{ summary.total_students }}</div></article>
         <article class="metric"><div class="metric-label">Total Expected</div><div class="metric-value">{{ summary.total_expected_display }}</div></article>
         <article class="metric"><div class="metric-label">Total Collected</div><div class="metric-value">{{ summary.total_collected_display }}</div></article>
         <article class="metric"><div class="metric-label">Total Pending</div><div class="metric-value">{{ summary.total_pending_display }}</div></article>
     </div>
+    <p class="fee-summary-note">Summary totals use the same fee records as the rows for the selected semester.</p>
 
     <article class="future-panel">
         <div style="overflow-x:auto;">
@@ -51,30 +52,39 @@
                         <th style="padding:10px;">Student</th>
                         <th style="padding:10px;">Current Sem</th>
                         <th style="padding:10px;">Selected Sem</th>
+                        <th style="padding:10px;">Total Fee</th>
                         <th style="padding:10px;">Paid</th>
                         <th style="padding:10px;">Remaining</th>
                         <th style="padding:10px;">Total Outstanding</th>
+                        <th style="padding:10px;">Due Date</th>
                         <th style="padding:10px;">Status</th>
+                        <th style="padding:10px;">Action</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for row in student_rows %}
                     <tr style="border-bottom:1px solid var(--campus-border);">
-                        <td style="padding:10px;">{{ row.student.display_name|default:row.student.username }} <div style="font-size:0.85em; color:var(--text-muted,#666);">{{ row.student.username }}</div></td>
+                        <td style="padding:10px;">
+                            {{ row.student.display_name|default:row.student.username }}
+                            <div style="font-size:0.85em; color:var(--campus-muted);">{{ row.student.username }}</div>
+                        </td>
                         <td style="padding:10px;">{{ row.current_semester }}</td>
                         <td style="padding:10px;">{{ row.target_semester }}</td>
+                        <td style="padding:10px;">{{ row.total_fee_display }}</td>
                         <td style="padding:10px;">{{ row.paid_display }}</td>
                         <td style="padding:10px;">{{ row.remaining_display }}</td>
                         <td style="padding:10px;">{{ row.total_outstanding_display }}</td>
+                        <td style="padding:10px;">{{ row.due_date|date:"d M Y"|default:"-" }}</td>
+                        <td style="padding:10px;"><span class="fee-badge {{ row.status_key }}">{{ row.status }}</span></td>
                         <td style="padding:10px;">
-                            {% if row.status == 'Paid' %}<span style="color:#155724; font-weight:600;">Paid</span>
-                            {% elif row.status == 'Partially Paid' %}<span style="color:#856404; font-weight:600;">Partially Paid</span>
-                            {% elif row.status == 'Pending' %}<span style="color:#721c24; font-weight:600;">Pending</span>
-                            {% else %}<span style="color:#6c757d; font-weight:600;">Upcoming</span>{% endif %}
+                            <div class="fee-table-actions">
+                                <a href="{% url 'staff_fee_payment_form' row.student.id row.target_semester %}?semester={{ semester_filter|urlencode }}&status={{ status_filter|urlencode }}" class="primary-btn">Update Payment</a>
+                                <a href="{% url 'staff_fees' %}?semester={{ semester_filter|urlencode }}&status={{ status_filter|urlencode }}&student={{ row.student.id }}" class="secondary-btn">History</a>
+                            </div>
                         </td>
                     </tr>
                     {% empty %}
-                    <tr><td colspan="7" style="padding:12px;">No students match the selected filters.</td></tr>
+                    <tr><td colspan="10" style="padding:12px;">No students match the selected filters.</td></tr>
                     {% endfor %}
                 </tbody>
                 <tfoot>
@@ -82,14 +92,58 @@
                         <td style="padding:10px;">Summary</td>
                         <td style="padding:10px;">{{ summary.total_students }} students</td>
                         <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">{{ summary.total_expected_display }}</td>
                         <td style="padding:10px;">{{ summary.total_collected_display }}</td>
-                        <td style="padding:10px;">-</td>
                         <td style="padding:10px;">{{ summary.total_pending_display }}</td>
-                        <td style="padding:10px;">Expected {{ summary.total_expected_display }}</td>
+                        <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">-</td>
+                        <td style="padding:10px;">-</td>
                     </tr>
                 </tfoot>
             </table>
         </div>
     </article>
+
+    {% if history_student %}
+    <article class="future-panel" style="margin-top:20px;">
+        <header class="dashboard-header" style="margin-bottom:12px;">
+            <div>
+                <span class="section-eyebrow">PAYMENT HISTORY</span>
+                <h2>{{ history_student.display_name|default:history_student.username }}</h2>
+            </div>
+        </header>
+        {% if payment_history %}
+        <div style="overflow-x:auto;">
+            <table style="width:100%; border-collapse: collapse;">
+                <thead>
+                    <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
+                        <th style="padding:10px;">Date</th>
+                        <th style="padding:10px;">Semester</th>
+                        <th style="padding:10px;">Amount</th>
+                        <th style="padding:10px;">Mode</th>
+                        <th style="padding:10px;">Receipt / Reference</th>
+                        <th style="padding:10px;">Recorded By</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for payment in payment_history %}
+                    <tr style="border-bottom:1px solid var(--campus-border);">
+                        <td style="padding:10px;">{{ payment.date|date:"d M Y" }}</td>
+                        <td style="padding:10px;">{{ payment.semester }}</td>
+                        <td style="padding:10px;">{{ payment.amount }}</td>
+                        <td style="padding:10px;">{{ payment.mode }}</td>
+                        <td style="padding:10px;">{{ payment.receipt_no|default:"-" }}</td>
+                        <td style="padding:10px;">{{ payment.recorded_by.display_name|default:payment.recorded_by.username|default:"Imported" }}</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p>No payments recorded for this student yet.</p>
+        {% endif %}
+    </article>
+    {% endif %}
 </section>
 {% endblock %}

@@ -8,6 +8,7 @@ from .models import (
     InternalMark,
     IrisTemplate,
     IrisUser,
+    PaymentRecord,
     TimetableEntry,
 )
 
@@ -101,9 +102,16 @@ class AttendanceRecordAdmin(admin.ModelAdmin):
 
 @admin.register(FeeRecord)
 class FeeRecordAdmin(admin.ModelAdmin):
-    list_display = ('student', 'fee_type', 'amount_due', 'amount_paid', 'outstanding_balance', 'due_date')
-    list_filter = ('fee_type',)
+    list_display = ('student', 'semester', 'fee_type', 'amount_due', 'amount_paid', 'outstanding_balance', 'due_date', 'status')
+    list_filter = ('fee_type', 'semester', 'status')
     search_fields = ('student__username', 'student__student_id', 'fee_type')
+
+
+@admin.register(PaymentRecord)
+class PaymentRecordAdmin(admin.ModelAdmin):
+    list_display = ('receipt_no', 'student', 'semester', 'date', 'amount', 'mode', 'recorded_by')
+    list_filter = ('mode', 'semester', 'date')
+    search_fields = ('receipt_no', 'student__username', 'student__student_id')
 
 
 @admin.register(TimetableEntry)
