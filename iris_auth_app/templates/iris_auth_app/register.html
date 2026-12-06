@@ -9,8 +9,8 @@
 <div class="form-card auth-page">
     <div class="form-header">
         <span class="section-eyebrow">SMARTCAMPUS REGISTRATION</span>
-        <h2 class="auth-title">Create Your SmartCampus Account</h2>
-        <p class="auth-subtitle">Choose your role, complete the details, and enroll your iris using an image upload or camera capture.</p>
+        <h1 class="auth-title">Create Your SmartCampus Account</h1>
+        <p class="auth-subtitle">Enter your student details and capture your iris to enroll.</p>
     </div>
 
     {% if messages %}
@@ -30,16 +30,8 @@
     <form id="auth-form" method="post" enctype="multipart/form-data" class="form-grid">
         {% csrf_token %}
         <div class="input-group">
-            <label for="role">Register As</label>
-            <select id="role" name="role" required>
-                <option value="student" {% if selected_role != 'staff' %}selected{% endif %}>Student</option>
-                <option value="staff" {% if selected_role == 'staff' %}selected{% endif %}>Staff</option>
-            </select>
-        </div>
-
-        <div class="input-group">
             <label for="username">Username</label>
-            <input id="username" type="text" name="username" autocomplete="username" placeholder="e.g. student_001 or staff_001" value="{{ form_username|default:'' }}" required>
+            <input id="username" type="text" name="username" autocomplete="username" placeholder="e.g. student_001" value="{{ form_username|default:'' }}" required>
         </div>
 
         <div class="input-group">
@@ -50,7 +42,7 @@
         <div id="student-fields">
             <div class="input-group">
                 <label for="student_id">Student ID</label>
-                <input id="student_id" type="text" name="student_id" placeholder="S-1001" value="{{ form_student_id|default:'' }}">
+                <input id="student_id" type="text" name="student_id" required placeholder="S-1001" value="{{ form_student_id|default:'' }}">
             </div>
             <div class="input-group">
                 <label for="student_department">Department</label>
@@ -79,20 +71,6 @@
             </div>
         </div>
 
-        <div id="staff-fields" style="display:none;">
-            <div class="input-group">
-                <label for="employee_id">Employee ID</label>
-                <input id="employee_id" type="text" name="employee_id" placeholder="E-1001" value="{{ form_employee_id|default:'' }}">
-            </div>
-            <div class="input-group">
-                <label for="department">Department</label>
-                <input id="department" type="text" name="department" placeholder="e.g. Administration" value="{{ form_department|default:'' }}">
-            </div>
-            <div class="input-group">
-                <label for="email">Email (optional)</label>
-                <input id="email" type="email" name="email" autocomplete="email" placeholder="staff@example.com" value="{{ form_email|default:'' }}">
-            </div>
-        </div>
 
         <div class="camera-panel">
             <video id="camera-preview" autoplay playsinline muted width="100%" height="260"></video>
@@ -114,13 +92,7 @@
 
 <script src="{% static 'iris_auth_app/camera.js' %}"></script>
 <script>
-    const roleSelect = document.getElementById('role');
-    const studentFields = document.getElementById('student-fields');
-    const staffFields = document.getElementById('staff-fields');
-    const studentIdInput = document.getElementById('student_id');
-    const employeeIdInput = document.getElementById('employee_id');
     const studentDepartment = document.getElementById('student_department');
-    const studentSemester = document.getElementById('student_semester');
     const studentSection = document.getElementById('student_section');
     const sectionBOption = studentSection ? studentSection.querySelector('.cse-only-section') : null;
 
@@ -132,57 +104,9 @@
         if (!isCse) studentSection.value = 'A';
     }
 
-    function toggleRoleFields() {
-        if (!roleSelect) return;
-        const isStaff = roleSelect.value === 'staff';
-        if (isStaff) {
-            studentFields.style.display = 'none';
-            staffFields.style.display = 'block';
-            if (studentIdInput) studentIdInput.removeAttribute('required');
-            if (studentDepartment) studentDepartment.removeAttribute('required');
-            if (studentSemester) studentSemester.removeAttribute('required');
-            if (studentSection) studentSection.removeAttribute('required');
-            if (employeeIdInput) employeeIdInput.removeAttribute('required');
-        } else {
-            studentFields.style.display = 'block';
-            staffFields.style.display = 'none';
-            if (studentIdInput) studentIdInput.setAttribute('required', 'required');
-            if (studentDepartment) studentDepartment.setAttribute('required', 'required');
-            if (studentSemester) studentSemester.setAttribute('required', 'required');
-            if (studentSection) studentSection.setAttribute('required', 'required');
-            if (employeeIdInput) employeeIdInput.removeAttribute('required');
-            updateSectionOptions();
-        }
-    }
-
-    if (roleSelect) {
-        roleSelect.addEventListener('change', toggleRoleFields);
-    }
     if (studentDepartment) {
         studentDepartment.addEventListener('change', updateSectionOptions);
     }
-    toggleRoleFields();
-
-    const authForm = document.getElementById('auth-form');
-    if (authForm) {
-        authForm.addEventListener('submit', function (event) {
-            if (roleSelect && roleSelect.value === 'staff') return;
-            updateSectionOptions();
-            if (
-                studentDepartment && studentSemester && studentSection &&
-                (!studentDepartment.value || !studentSemester.value || !studentSection.value)
-            ) {
-                const status = document.getElementById('camera-status');
-                if (status) status.textContent = 'Please select Department, Semester, and Section.';
-                event.preventDefault();
-                return;
-            }
-            if (studentDepartment && studentDepartment.value !== 'CSE' && studentSection && studentSection.value === 'B') {
-                const status = document.getElementById('camera-status');
-                if (status) status.textContent = 'Section B is available only for CSE students.';
-                event.preventDefault();
-            }
-        });
-    }
+    updateSectionOptions();
 </script>
 {% endblock %}

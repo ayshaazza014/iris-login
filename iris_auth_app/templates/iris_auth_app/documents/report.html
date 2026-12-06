@@ -1,0 +1,35 @@
+{% extends 'iris_auth_app/base.html' %}
+{% load static %}
+{% block title %}Office Service Report | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>Office Service Report</h1>
+            <p>{% if user.is_superuser %}All college and hostel document requests.{% else %}Document requests assigned to you.{% endif %}</p>
+        </div>
+        <a href="{% url 'office_documents' %}" class="secondary-btn">Open document queue</a>
+    </header>
+    <form method="get" action="{% url 'office_document_report' %}"
+          hx-get="{% url 'office_document_report' %}" hx-target="#office-report-results"
+          hx-swap="innerHTML" hx-sync="this:replace" hx-indicator="#office-report-loading" class="cta-row report-filter">
+        <div class="input-group">
+            <label for="report-days">Date range</label>
+            <select id="report-days" name="days">
+                {% for period in periods %}
+                <option value="{{ period }}"{% if days == period %} selected{% endif %}>Last {{ period }} days</option>
+                {% endfor %}
+            </select>
+        </div>
+        <button type="submit" class="primary-btn">Apply filter</button>
+        <span id="office-report-loading" class="htmx-indicator" role="status">Updating report…</span>
+    </form>
+    <p id="office-report-error" class="message-box error" role="alert" hidden>The report couldn’t update. Try applying the filter again.</p>
+    <div id="office-report-results" aria-live="polite">
+        {% include 'iris_auth_app/documents/report_data.html' %}
+    </div>
+</section>
+<script src="{% static 'iris_auth_app/vendor/chartjs-4.6.2.min.js' %}" defer></script>
+<script src="{% static 'iris_auth_app/vendor/htmx-2.0.11.min.js' %}" defer></script>
+<script src="{% static 'iris_auth_app/office_report.js' %}" defer></script>
+{% endblock %}

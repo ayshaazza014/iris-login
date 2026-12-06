@@ -1,0 +1,52 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Manage Resources | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Manage resources</h1><p>Create campus spaces and publish times students can book.</p></div>
+        <a class="secondary-btn" href="{% url 'staff_dashboard' %}">Back to staff dashboard</a>
+    </header>
+    <div class="staff-workspace-grid">
+        <article class="future-panel">
+            <h2>Add a resource</h2>
+            <form method="post" class="form-grid">
+                {% csrf_token %}
+                {{ resource_form.non_field_errors }}
+                {% for field in resource_form %}<div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+                <div><button class="secondary-btn" name="action" value="resource">Add resource</button></div>
+            </form>
+        </article>
+        <article class="future-panel">
+            <h2>Publish a booking slot</h2>
+            <form method="post" class="form-grid">
+                {% csrf_token %}
+                {{ slot_form.non_field_errors }}
+                {% for field in slot_form %}<div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+                <div><button class="primary-btn" name="action" value="slot">Publish slot</button></div>
+            </form>
+        </article>
+    </div>
+    <article class="future-panel">
+        <h2>Upcoming slots and reservations</h2>
+        {% for slot in slots %}
+        <section class="staff-trial-roster">
+            <h3>{{ slot.resource.name }}</h3>
+            <p>{{ slot.date|date:"D, j M Y" }} · {{ slot.starts_at|time:"g:i A" }}–{{ slot.ends_at|time:"g:i A" }} IST</p>
+            {% if slot.active_bookings %}
+                {% for booking in slot.active_bookings %}<p><strong>Booked:</strong> {{ booking.student.display_name }}{% if booking.student.student_id %} · {{ booking.student.student_id }}{% endif %}</p>{% endfor %}
+            {% else %}
+                <p>{% if slot.blocked %}Blocked{% else %}Available{% endif %}</p>
+                <form method="post" action="{% url 'staff_resource_slot' slot.pk %}">
+                    {% csrf_token %}
+                    {% if slot.blocked %}
+                    <button class="secondary-btn" name="action" value="reopen">Reopen slot</button>
+                    {% else %}
+                    <button class="secondary-btn" name="action" value="block">Block slot</button>
+                    {% endif %}
+                </form>
+            {% endif %}
+        </section>
+        {% empty %}<p>No upcoming slots.</p>{% endfor %}
+    </article>
+</section>
+{% endblock %}

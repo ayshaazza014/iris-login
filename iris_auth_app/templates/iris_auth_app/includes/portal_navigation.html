@@ -1,0 +1,59 @@
+{% with route=request.resolver_match.url_name %}
+<nav class="portal-nav" aria-label="Campus navigation">
+    {% if user.is_staff %}
+    <div class="portal-nav-group">
+        <p>Workspace</p>
+        <a href="{% url 'staff_dashboard' %}"{% if route == 'staff_dashboard' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='dashboard' only %}<span>Overview</span></a>
+    </div>
+    <div class="portal-nav-group">
+        <p>Academic tools</p>
+        <a href="{% url 'staff_attendance' %}"{% if route == 'staff_attendance' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='attendance' only %}<span>Attendance</span></a>
+        {% if perms.iris_auth_app.review_ondutyrequest %}
+        <a href="{% url 'mentor_on_duty' %}"{% if route == 'mentor_on_duty' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}<span>On Duty</span></a>
+        {% else %}
+        <a href="{% url 'staff_dashboard' %}#staff-on-duty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}<span>On Duty</span></a>
+        {% endif %}
+        <a href="{% url 'staff_study_materials' %}"{% if route == 'staff_study_materials' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='book' only %}<span>Study Materials</span></a>
+        <a href="{% url 'staff_assessments' %}"{% if route == 'staff_assessments' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='chart' only %}<span>Assessments</span></a>
+        <a href="{% url 'staff_exam_schedule' %}"{% if route == 'staff_exam_schedule' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}<span>Examinations</span></a>
+        {% if perms.iris_auth_app.manage_exam_seating %}
+        <a href="{% url 'exam_office' %}"{% if route == 'exam_office' or route == 'exam_office_seating' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}<span>Exam Office</span></a>
+        {% endif %}
+    </div>
+    <div class="portal-nav-group">
+        <p>Campus services</p>
+        <a href="{% url 'office_documents' %}"{% if route == 'office_documents' or route == 'office_document_report' or route == 'document_detail' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='file' only %}<span>Document Services</span></a>
+        <a href="{% url 'staff_resource_booking' %}"{% if route == 'staff_resource_booking' or route == 'staff_resource_slot' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='rooms' only %}<span>Resource Booking</span></a>
+        <a href="{% url 'staff_sports' %}"{% if route == 'staff_sports' or route == 'staff_sports_result' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %}<span>Sports Trials</span></a>
+        <a href="{% url 'placement_staff' %}"{% if route == 'placement_staff' or route == 'placement_new_quiz' or route == 'placement_edit_quiz' or route == 'placement_quiz_summary' or route == 'placement_new_internship' or route == 'placement_edit_internship' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='work' only %}<span>Placement Training</span></a>
+        <a href="{% url 'staff_fees' %}"{% if route == 'staff_fees' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='fees' only %}<span>Fees</span></a>
+        {% if user.is_superuser %}
+        <a href="{% url 'admin:index' %}"{% if route == 'admin:index' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}<span>Django Admin</span></a>
+        {% endif %}
+    </div>
+    {% else %}
+    <div class="portal-nav-group">
+        <p>Workspace</p>
+        <a href="{% url 'dashboard' %}"{% if route == 'dashboard' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='dashboard' only %}<span>Overview</span></a>
+    </div>
+    <div class="portal-nav-group">
+        <p>Academics</p>
+        <a href="{% url 'student_timetable' %}"{% if route == 'student_timetable' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}<span>Timetable</span></a>
+        <a href="{% url 'student_attendance' %}"{% if route == 'student_attendance' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='attendance' only %}<span>Attendance</span></a>
+        <a href="{% url 'student_assessments' %}"{% if route == 'student_assessments' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='chart' only %}<span>Assessments</span></a>
+        <a href="{% url 'student_internal_marks' %}"{% if route == 'student_internal_marks' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='book' only %}<span>Internal Marks</span></a>
+        <a href="{% url 'student_study_materials' %}"{% if route == 'student_study_materials' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='file' only %}<span>Study Materials</span></a>
+        <a href="{% url 'student_examinations' %}"{% if route == 'student_examinations' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='rooms' only %}<span>Examinations</span></a>
+    </div>
+    <div class="portal-nav-group">
+        <p>Campus services</p>
+        <a href="{% url 'student_on_duty' %}"{% if route == 'student_on_duty' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}<span>On Duty</span></a>
+        <a href="{% url 'student_documents' %}"{% if route == 'student_documents' or route == 'document_detail' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='file' only %}<span>Document Services</span></a>
+        <a href="{% url 'student_resource_booking' %}"{% if route == 'student_resource_booking' or route == 'student_resource_slot' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='rooms' only %}<span>Resource Booking</span></a>
+        <a href="{% url 'student_sports' %}"{% if route == 'student_sports' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %}<span>Sports</span></a>
+        <a href="{% url 'placement_student' %}"{% if route == 'placement_student' or route == 'placement_take_quiz' or route == 'placement_internships' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='work' only %}<span>Placement Training</span></a>
+        <a href="{% url 'student_fees' %}"{% if route == 'student_fees' %} aria-current="page"{% endif %}>{% include 'iris_auth_app/includes/portal_icon.html' with icon='fees' only %}<span>Fees</span></a>
+    </div>
+    {% endif %}
+</nav>
+{% endwith %}

@@ -40,9 +40,9 @@
     {% if has_selection %}
     <article class="future-panel">
         <h2 style="margin-top:0;">{% if is_edit %}Edit Attendance{% else %}Mark Attendance{% endif %}</h2>
-        <p style="color:var(--text-muted,#666); margin-bottom:16px;">
+        <p style="color:var(--campus-muted); margin-bottom:16px;">
             Class: <strong>{{ class_name }}</strong> | Subject: <strong>{{ subject }}</strong> | Date: <strong>{{ selected_date }}</strong>
-            {% if is_edit %}<span style="margin-left:8px; color:#856404; font-weight:600;">(Existing record loaded — you can edit and save)</span>{% endif %}
+            {% if is_edit %}<span style="margin-left:8px; color:var(--campus-warning); font-weight:600;">(Existing record loaded — you can edit and save)</span>{% endif %}
         </p>
 
         <form method="post" action="{% url 'staff_attendance' %}">
@@ -51,7 +51,7 @@
             <input type="hidden" name="subject" value="{{ subject }}">
             <input type="hidden" name="date" value="{{ selected_date }}">
 
-            <div style="overflow-x:auto;">
+            <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Attendance roster">
                 <table style="width:100%; border-collapse: collapse;">
                     <thead>
                         <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
@@ -69,21 +69,23 @@
                             <td style="padding:10px;">{{ row.student.student_id|default:row.student.username }}</td>
                             <td style="padding:10px;">
                                 <label style="display:inline-flex; gap:6px; align-items:center;">
-                                    <input type="radio" name="status_{{ row.student.id }}" value="present" {% if row.status == 'present' %}checked{% endif %}>
+                                    <input type="radio" name="status_{{ row.student.id }}" value="present" {% if row.status == 'present' %}checked{% elif row.status == 'on_duty' %}disabled{% endif %}>
                                     Present
                                 </label>
                             </td>
                             <td style="padding:10px;">
                                 <label style="display:inline-flex; gap:6px; align-items:center;">
-                                    <input type="radio" name="status_{{ row.student.id }}" value="absent" {% if row.status == 'absent' %}checked{% endif %}>
+                                    <input type="radio" name="status_{{ row.student.id }}" value="absent" {% if row.status == 'absent' %}checked{% elif row.status == 'on_duty' %}disabled{% endif %}>
                                     Absent
                                 </label>
                             </td>
                             <td style="padding:10px;">
-                                {% if row.existing %}
-                                    <span style="color:#0e6251; font-weight:600;">Recorded</span>
+                                {% if row.status == 'on_duty' %}
+                                    <strong>On Duty · Mentor approved</strong>
+                                {% elif row.existing %}
+                                    <span style="color:var(--campus-success); font-weight:600;">Recorded</span>
                                 {% else %}
-                                    <span style="color:#666;">New</span>
+                                    <span style="color:var(--campus-muted);">New</span>
                                 {% endif %}
                             </td>
                         </tr>

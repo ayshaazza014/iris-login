@@ -1,0 +1,44 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Review On Duty | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>On Duty requests</h1>
+            <p>Check the permission photo, reason, and dates. Approval marks attendance On Duty for the subjects and dates covered by the request.</p>
+        </div>
+        <a href="{% url 'staff_dashboard' %}" class="secondary-btn">Back to staff dashboard</a>
+    </header>
+    <nav class="cta-row" aria-label="Filter On Duty requests">
+        {% for value, label, count in filters %}
+        <a href="?status={{ value }}" class="{% if selected_status == value %}primary-btn{% else %}secondary-btn{% endif %}" {% if selected_status == value %}aria-current="page"{% endif %}>{{ label }} ({{ count }})</a>
+        {% endfor %}
+    </nav>
+    <div class="staff-workspace-grid">
+    {% for application in applications %}
+    <article class="future-panel staff-workspace-card">
+        <div class="staff-workspace-card-header">
+            <h2>{{ application.student.display_name }}</h2>
+            <span class="staff-request-status">{{ application.get_status_display }}</span>
+        </div>
+        <p>{{ application.student.get_department_display }} · {{ application.student.get_semester_display }}{% if application.student.student_id %} · {{ application.student.student_id }}{% endif %}</p>
+        <p><strong>{{ application.scope_label }}</strong> · {% include 'iris_auth_app/includes/on_duty_dates.html' %}</p>
+        <p>{{ application.reason }}</p>
+        <a href="{% url 'on_duty_photo' application.pk %}" target="_blank" rel="noopener" class="secondary-btn">Open permission photo</a>
+        {% if application.status == 'pending' %}
+        <form method="post" class="cta-row">
+            {% csrf_token %}
+            <input type="hidden" name="application" value="{{ application.pk }}">
+            <button type="submit" class="primary-btn" name="decision" value="approved">Approve</button>
+            <button type="submit" class="secondary-btn" name="decision" value="rejected">Reject</button>
+        </form>
+        {% elif application.reviewed_at %}
+        <p>Reviewed {{ application.reviewed_at|date:"j M Y" }}{% if application.reviewer %} by {{ application.reviewer.display_name }}{% endif %}.</p>
+        {% endif %}
+    </article>
+    {% empty %}
+    <article class="future-panel"><p>There are no {{ selected_status }} requests.</p></article>
+    {% endfor %}
+    </div>
+</section>
+{% endblock %}

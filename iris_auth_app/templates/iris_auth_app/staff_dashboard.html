@@ -1,49 +1,129 @@
 {% extends 'iris_auth_app/base.html' %}
-
 {% block title %}Staff Dashboard | SmartCampus{% endblock %}
 
-{% block messages %}{% endblock %}
+{% block portal_notifications %}
+{% if can_review_on_duty %}
+<details class="portal-notifications" data-portal-popover>
+    <summary class="portal-icon-button" aria-label="On Duty notifications">{% include 'iris_auth_app/includes/portal_icon.html' with icon='bell' only %}{% if pending_duty %}<span class="notification-dot"></span>{% endif %}</summary>
+    <div class="portal-popover notification-panel">
+        <strong>On Duty approvals</strong>
+        <p>{% if pending_duty %}{{ pending_duty }} request{{ pending_duty|pluralize }} waiting for review.{% else %}No requests waiting for review.{% endif %}</p>
+        <a class="text-link" href="{% url 'mentor_on_duty' %}">View requests {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+    </div>
+</details>
+{% endif %}
+{% endblock %}
 
 {% block content %}
-<section class="dashboard-shell">
-    <div class="dashboard-header">
+<section class="dashboard-shell portal-dashboard">
+    <header class="dashboard-header dashboard-welcome">
         <div>
-            <span class="section-eyebrow">SMARTCAMPUS STAFF PORTAL</span>
+            <p class="section-eyebrow">Staff overview</p>
             <h1>Staff Dashboard</h1>
-            <p>Welcome, {{ user.display_name|default:user.username }}. Your staff access was verified by iris authentication.</p>
+            <p>Welcome, {{ user.display_name|default:user.username }}.</p>
         </div>
-        <span class="status-pill"><span class="status-dot"></span> Staff access verified</span>
-    </div>
+        <a class="secondary-btn" href="{% url 'staff_attendance' %}">{% include 'iris_auth_app/includes/portal_icon.html' with icon='attendance' only %} Open attendance</a>
+    </header>
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="message-box {% if message.tags %}{{ message.tags }}{% endif %}" {% if message.tags == 'error' or 'error' in message.tags %}role="alert"{% else %}role="status"{% endif %}>{{ message }}</div>
-        {% endfor %}
+    {% if can_review_on_duty %}
+    <section class="future-panel staff-queue-banner" aria-labelledby="staff-queue-title">
+        <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}</span>
+        <div><h2 id="staff-queue-title">On Duty approvals</h2><p>{% if pending_duty %}<strong>{{ pending_duty }}</strong> request{{ pending_duty|pluralize }} waiting for review.{% else %}No requests waiting for review.{% endif %}</p></div>
+        <a href="{% url 'mentor_on_duty' %}" class="secondary-btn">Review requests {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+    </section>
     {% endif %}
 
-    <div class="dashboard-grid staff-metrics">
-        <div class="metric">
-            <div class="metric-label">Staff account</div>
-            <div class="metric-value">{{ user.username }}</div>
+    <section class="staff-tools" aria-labelledby="staff-tools-title">
+        <header class="panel-heading">
+            <div><h2 id="staff-tools-title">Campus management</h2><p>Academic tools and student services</p></div>
+        </header>
+        <div class="staff-workspace-grid">
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}</span>
+                <h3>Examinations</h3>
+                <p>Schedule exam dates and reporting times.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_exam_schedule' %}">Schedule exams {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                    {% if perms.iris_auth_app.manage_exam_seating %}
+                    <a class="text-link" href="{% url 'exam_office' %}">Open exam office {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                    {% endif %}
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='chart' only %}</span>
+                <h3>Assessments</h3>
+                <p>Assign coursework to students and set due dates.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_assessments' %}">Schedule assessments {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='attendance' only %}</span>
+                <h3>Attendance</h3>
+                <p>Mark attendance and see mentor-approved On Duty entries.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_attendance' %}">Open attendance {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card" id="staff-on-duty">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}</span>
+                <h3>On Duty</h3>
+                <p>{% if can_review_on_duty %}{{ pending_duty }} request{{ pending_duty|pluralize }} waiting for review.{% else %}Only assigned mentors can review requests. Approved requests appear in attendance.{% endif %}</p>
+                <div class="staff-card-actions">
+                    {% if can_review_on_duty %}<a class="text-link" href="{% url 'mentor_on_duty' %}">Review requests {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>{% else %}<a class="text-link" href="{% url 'staff_attendance' %}">View attendance roster {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>{% endif %}
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='book' only %}</span>
+                <h3>Study Materials</h3>
+                <p>Share notes, files, and links with a department and semester.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_study_materials' %}">Add study materials {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='file' only %}</span>
+                <h3>Document Services</h3>
+                <p>{% if user.is_superuser %}Assign college and hostel requests to office staff.{% else %}Process assigned requests and issue documents.{% endif %}</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'office_documents' %}">Open document queue {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='rooms' only %}</span>
+                <h3>Resource Booking</h3>
+                <p>Publish or block room slots and see student reservations.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_resource_booking' %}">Manage resources {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %}</span>
+                <h3>Campus Sports</h3>
+                <p>Publish trials, schedule matches, and record championship winners.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_sports' %}">Manage sports trials {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='work' only %}</span>
+                <h3>Placement Training</h3>
+                <p>Publish aptitude quizzes and internship openings.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'placement_staff' %}">Manage placement training {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                </div>
+            </article>
+            <article class="future-panel staff-workspace-card">
+                <span class="dashboard-kpi-icon">{% include 'iris_auth_app/includes/portal_icon.html' with icon='fees' only %}</span>
+                <h3>Student records</h3>
+                <p>Record fee payments or replace a student’s iris enrollment.</p>
+                <div class="staff-card-actions">
+                    <a class="text-link" href="{% url 'staff_fees' %}">Manage fees {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                    <a class="text-link" href="{% url 'staff_reenroll' %}">Re-enroll student iris {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+                    {% if user.is_superuser %}<a class="text-link" href="{% url 'staff_register' %}">Enroll staff {% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>{% endif %}
+                </div>
+            </article>
         </div>
-        <div class="metric">
-            <div class="metric-label">Authorization</div>
-            <div class="metric-value">Staff</div>
-        </div>
-        <div class="metric">
-            <div class="metric-label">Sign-in method</div>
-            <div class="metric-value">Iris</div>
-        </div>
-    </div>
-
-    <div class="form-actions" style="margin-top: 28px;">
-        <a href="{% url 'staff_attendance' %}" class="primary-btn">Edit Student Attendance</a>
-        <a href="{% url 'staff_fees' %}" class="primary-btn">All Students Fees</a>
-        <a href="{% url 'staff_reenroll' %}" class="secondary-btn">Re-enroll student iris</a>
-        <form method="post" action="{% url 'logout' %}">
-            {% csrf_token %}
-            <button type="submit" class="secondary-btn">Logout</button>
-        </form>
-    </div>
+    </section>
 </section>
 {% endblock %}

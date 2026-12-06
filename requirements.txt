@@ -1,4 +1,6 @@
 Django==5.2.18
 numpy>=2.0.0,<3
-opencv-python==4.10.0.84
+opencv-python-headless==4.10.0.84
+dj-database-url>=2.3,<4
+psycopg[binary]>=3.2,<4
 pytest==9.1.1

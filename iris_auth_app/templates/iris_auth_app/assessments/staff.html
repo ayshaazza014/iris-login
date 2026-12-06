@@ -1,0 +1,51 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Schedule Assessments | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Assessments</h1><p>Assign coursework and set deadlines for students.</p></div>
+    </header>
+    <div class="portal-split">
+        <article class="future-panel">
+            <h2>Schedule an assessment</h2>
+            <form method="post" class="form-grid" novalidate>
+                {% csrf_token %}
+                {% if form.errors %}
+                <div class="message-box error" role="alert">
+                    Assessment was not scheduled. Correct the highlighted fields and submit again.
+                </div>
+                {% endif %}
+                {{ form.non_field_errors }}
+                {% for field in form %}
+                <div class="input-group">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+                    {{ field.errors }}
+                </div>
+                {% endfor %}
+                <div><button type="submit" class="primary-btn">Schedule assessment</button></div>
+            </form>
+        </article>
+        <article class="future-panel">
+            <h2>Scheduled assessments</h2>
+            {% for assessment in page %}
+            <section class="staff-trial-roster" id="assessment-{{ assessment.pk }}">
+                <h3>{{ assessment.title }}</h3>
+                <p>{{ assessment.subject }} · {{ assessment.get_assessment_type_display }} · {% if assessment.due_date %}Due {{ assessment.due_date|date:"j M Y" }}{% else %}No due date{% endif %}</p>
+                <p>{{ assessment.student.display_name }}{% if assessment.student.student_id %} · {{ assessment.student.student_id }}{% endif %}</p>
+            </section>
+            {% empty %}
+            <p>No assessments have been scheduled.</p>
+            {% endfor %}
+            {% if page.has_other_pages %}
+            <nav class="cta-row" aria-label="Assessment pages">
+                {% if page.has_previous %}<a class="secondary-btn" href="?page={{ page.previous_page_number }}">Previous</a>{% endif %}
+                <span>Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+                {% if page.has_next %}<a class="secondary-btn" href="?page={{ page.next_page_number }}">Next</a>{% endif %}
+            </nav>
+            {% endif %}
+        </article>
+    </div>
+</section>
+{% endblock %}

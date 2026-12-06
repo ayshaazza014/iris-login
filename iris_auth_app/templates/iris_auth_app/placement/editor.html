@@ -1,0 +1,50 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}{{ heading }} | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>{{ heading }}</h1></div>
+        <a class="secondary-btn" href="{% url 'placement_staff' %}">Back to placement management</a>
+    </header>
+    <form method="post" class="form-grid">
+        {% csrf_token %}
+        <div class="future-panel form-grid">
+            {{ form.non_field_errors }}
+            {% for field in form %}
+                <div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% endfor %}
+        </div>
+        {% if questions %}
+            {{ questions.management_form }}
+            {{ questions.non_form_errors }}
+            <p>Save as a draft to add another question. Published quizzes are locked for consistent scoring.</p>
+            {% for question in questions %}
+            <fieldset class="future-panel form-grid">
+                <legend>Question {{ forloop.counter }}</legend>
+                {{ question.non_field_errors }}
+                {% for field in question.hidden_fields %}{{ field }}{{ field.errors }}{% endfor %}
+                {% for field in question.visible_fields %}
+                    <div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+                {% endfor %}
+            </fieldset>
+            {% endfor %}
+            <div class="cta-row">
+                <button class="secondary-btn" name="action" value="draft">Save draft</button>
+                <button class="secondary-btn" name="action" value="preview">Preview</button>
+                <button class="primary-btn" name="action" value="publish">Publish quiz</button>
+            </div>
+        {% else %}
+            <div><button class="primary-btn">Save internship post</button></div>
+        {% endif %}
+    </form>
+    {% if preview %}
+        <article class="future-panel">
+            <h2>Student preview</h2>
+            {% for question in preview %}
+            <h3>{{ question.prompt }}</h3>
+            <ol>{% for option, label in question.options %}<li>{{ label }}</li>{% endfor %}</ol>
+            {% endfor %}
+        </article>
+    {% endif %}
+</section>
+{% endblock %}

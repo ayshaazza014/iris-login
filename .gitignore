@@ -38,6 +38,7 @@ validation_out/
 # IDE/editor
 .vscode/
 .idea/
+.vercel/
 
 # Logs
 *.log

@@ -1,0 +1,29 @@
+{% extends 'iris_auth_app/base.html' %}
+{% load tz %}
+{% block title %}Placement Training | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Placement Training</h1><p>Take the weekly aptitude challenge and find internships.</p></div>
+        <a class="primary-btn" href="{% url 'placement_internships' %}">Internship Board</a>
+    </header>
+    <article class="future-panel">
+        <header class="panel-heading"><div><h2>Weekly aptitude challenges</h2><p>See when each challenge opens and how long you’ll have to finish.</p></div></header>
+        {% timezone "Asia/Kolkata" %}
+        {% for row in rows %}
+        <section class="portal-list-row">
+            <div><h3>{{ row.quiz.title }}</h3>
+            <p>{{ row.quiz.duration_minutes }} minutes · {{ row.quiz.opens_at|date:"j M, g:i A" }} to {{ row.quiz.closes_at|date:"j M, g:i A" }} IST</p></div>
+            {% if row.upcoming %}<span class="fee-badge pending">Opens soon</span>
+            {% elif row.closed and not row.attempt %}<span class="fee-badge pending">Closed</span>
+            {% else %}
+            <a class="secondary-btn" href="{% url 'placement_take_quiz' row.quiz.pk %}">{% if row.closed %}View results{% elif row.finished %}View attempt{% elif row.attempt %}Resume quiz{% else %}Open challenge{% endif %}</a>
+            {% endif %}
+        </section>
+        {% empty %}
+        <div class="portal-empty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='chart' only %}<strong>No challenges have been published yet.</strong></div>
+        {% endfor %}
+        {% endtimezone %}
+    </article>
+</section>
+{% endblock %}

@@ -21,15 +21,15 @@
 
     {% for section in sections %}
     <article class="future-panel section-panel" id="section-{{ section.name }}" {% if not forloop.first %}style="display:none;"{% endif %}>
-        <div style="overflow-x:auto;">
+            <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Weekly timetable">
             <table style="width:100%; border-collapse:collapse; min-width:980px; table-layout:fixed;">
                 <thead>
-                    <tr style="background:var(--campus-secondary, #e8f5ef);">
+                    <tr style="background:var(--campus-secondary);">
                         <th style="padding:10px; border:1px solid var(--campus-border); text-align:left; width:90px;">Day</th>
                         {% for slot in slots %}
                         <th style="padding:10px; border:1px solid var(--campus-border); text-align:center; font-size:0.9rem;">
                             <div style="font-weight:700;">{{ slot.label }}</div>
-                            <div style="font-weight:400; font-size:0.8rem; color:var(--text-muted,#666); white-space:nowrap;">{{ slot.time }}</div>
+                            <div style="font-weight:400; font-size:0.8rem; color:var(--campus-muted); white-space:nowrap;">{{ slot.time }}</div>
                         </th>
                         {% endfor %}
                     </tr>
@@ -37,7 +37,7 @@
                 <tbody>
                     {% for row in section.rows %}
                     <tr>
-                        <td style="padding:12px 10px; border:1px solid var(--campus-border); font-weight:700; background:#fafafa;">{{ row.day }}</td>
+                        <td style="padding:12px 10px; border:1px solid var(--campus-border); font-weight:700; background:var(--theme-inset);">{{ row.day }}</td>
                         {% for cell in row.cells %}
                         <td colspan="{{ cell.span }}" style="padding:10px; border:1px solid {{ cell.border }}; text-align:center; vertical-align:middle; background:{{ cell.bg }}; color:{{ cell.fg }}; font-weight:600; font-size:0.88rem;">
                             {{ cell.text }}

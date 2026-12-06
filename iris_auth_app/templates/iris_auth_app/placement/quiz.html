@@ -1,0 +1,63 @@
+{% extends 'iris_auth_app/base.html' %}
+{% load static tz %}
+{% block title %}{{ row.quiz.title }} | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>{{ row.quiz.title }}</h1></div>
+        <a href="{% url 'placement_student' %}" class="secondary-btn">Placement Training</a>
+    </header>
+    {% if results %}
+    <article class="future-panel">
+        <h2>Score {{ score }}/{{ results|length }}</h2>
+        <h3>What to practise next</h3>
+        {% for topic, correct, total in topics %}
+            <p>{{ topic }} · {{ correct }} of {{ total }} correct{% if forloop.first and correct < total %} · Practise this topic first{% endif %}</p>
+        {% endfor %}
+        <h3>Answers and explanations</h3>
+        {% for result in results %}
+        <section>
+            <h4>{{ result.question.prompt }}</h4>
+            <p>Your answer: {{ result.selected }} · Correct answer: {{ result.answer }}</p>
+            <p>{{ result.question.explanation }}</p>
+        </section>
+        {% endfor %}
+    </article>
+    {% elif row.closed or row.finished or row.upcoming %}
+    <article class="future-panel">
+        {% timezone "Asia/Kolkata" %}
+        {% if row.upcoming %}<p>Opens {{ row.quiz.opens_at|date:"j M, g:i A" }} IST.</p>
+        {% elif row.closed %}<p>This quiz has closed.</p>
+        {% else %}<p>Your attempt has ended. Results and explanations will be available after {{ row.quiz.closes_at|date:"j M, g:i A" }} IST.</p>{% endif %}
+        {% endtimezone %}
+    </article>
+    {% elif row.attempt %}
+    <article class="future-panel" id="aptitude-timer" data-remaining="{{ remaining }}">
+        <strong>Time remaining <span id="aptitude-countdown" role="timer"></span></strong>
+        <p id="aptitude-save-status" role="status"></p>
+    </article>
+    <form id="aptitude-attempt" method="post" class="form-grid">
+        {% csrf_token %}
+        {% for question, selected in items %}
+        <fieldset class="future-panel">
+            <legend>{{ forloop.counter }}. {{ question.prompt }}</legend>
+            <p>{{ question.topic }}</p>
+            {% for option, label in question.options %}
+            <p><label><input type="radio" name="{{ question.pk }}" value="{{ option }}" {% if option == selected %}checked{% endif %}> {{ label }}</label></p>
+            {% endfor %}
+        </fieldset>
+        {% endfor %}
+        <div><button type="submit" name="action" value="submit" class="primary-btn">Submit attempt</button></div>
+    </form>
+    <script src="{% static 'iris_auth_app/aptitude.js' %}" defer></script>
+    {% else %}
+    <article class="future-panel">
+        <p>You have one scored attempt and up to {{ row.quiz.duration_minutes }} minutes. The timer starts when you select Start quiz and continues if you leave or refresh.</p>
+        <form method="post">
+            {% csrf_token %}
+            <button type="submit" name="action" value="start" class="primary-btn">Start quiz</button>
+        </form>
+    </article>
+    {% endif %}
+</section>
+{% endblock %}

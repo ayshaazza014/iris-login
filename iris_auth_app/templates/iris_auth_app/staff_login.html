@@ -9,7 +9,7 @@
 <div class="form-card auth-page">
     <div class="form-header">
         <span class="section-eyebrow">SMARTCAMPUS STAFF PORTAL</span>
-        <h2 class="auth-title">Staff Login</h2>
+        <h1 class="auth-title">Staff Login</h1>
         <p>Use the camera to scan your iris and verify your identity. No password is required.</p>
     </div>
 
@@ -25,12 +25,12 @@
         </div>
     {% endif %}
 
-    <form id="auth-form" method="post" enctype="multipart/form-data" class="form-grid" data-auto-capture="true">
+    <form id="auth-form" method="post" enctype="multipart/form-data" class="form-grid" data-camera-submit="true">
         {% csrf_token %}
 
         <div class="input-group">
             <label for="identifier">Username or Staff ID</label>
-            <input id="identifier" type="text" name="identifier" autocomplete="off" placeholder="Enter username or staff ID">
+            <input id="identifier" type="text" name="identifier" autocomplete="off" placeholder="Enter username or staff ID" value="{{ identifier }}">
         </div>
 
         <div class="camera-panel camera-off" id="camera-panel">
@@ -47,7 +47,7 @@
             </div>
         </div>
 
-        <div id="camera-status" class="scanner-status idle" role="status" aria-live="polite">Choose an iris image below, or optionally use the camera.</div>
+        <div id="camera-status" class="scanner-status idle" role="status" aria-live="polite">Start the camera, then select Scan Iris &amp; Login.</div>
 
         <div class="form-actions">
             <button type="button" id="start-camera" class="primary-btn">Start Live Camera</button>
@@ -59,7 +59,6 @@
 
 
         <div class="form-actions">
-            <a href="{% url 'login' %}" class="secondary-btn">Student Login</a>
             <a href="{% url 'home' %}" class="text-link">Back to welcome page</a>
         </div>
     </form>

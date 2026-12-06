@@ -1,0 +1,30 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Exam Office | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Exam Office</h1><p>Schedule examinations and manage room and seat allocations.</p></div>
+        <a class="secondary-btn" href="{% url 'staff_dashboard' %}">Back to staff dashboard</a>
+    </header>
+    <article class="future-panel">
+        <h2>Schedule an examination</h2>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="staff-workspace-grid">
+                {% for field in form %}<div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>{% endfor %}
+            </div>
+            <div><button type="submit" class="primary-btn">Create draft exam</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>Examination lists</h2>
+        {% for exam in exams %}
+        <section class="staff-trial-roster">
+            <h3><a href="{% url 'exam_office_seating' exam.pk %}">{{ exam.subject_code }} · {{ exam.subject }}</a></h3>
+            <p>{{ exam.date|date:"j M Y" }} · {{ exam.starts_at|time:"g:i A" }} IST · {% if exam.published_at %}Published{% else %}Draft{% endif %} · {{ exam.seat_count }} allocation{{ exam.seat_count|pluralize }}</p>
+        </section>
+        {% empty %}<p>No examinations have been scheduled.</p>{% endfor %}
+    </article>
+</section>
+{% endblock %}

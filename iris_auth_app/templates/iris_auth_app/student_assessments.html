@@ -12,7 +12,8 @@
     </header>
     <article class="future-panel">
         {% if assessments %}
-        <table style="width:100%; border-collapse: collapse;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Assessment deadlines">
+        <table>
             <thead>
                 <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
                     <th style="padding:10px;">Title</th>
@@ -34,6 +35,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p>No assessments listed yet.</p>
         {% endif %}

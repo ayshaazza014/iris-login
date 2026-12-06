@@ -1,0 +1,43 @@
+<h2>Requests received in the last {{ days }} days</h2>
+<div class="staff-workspace-grid">
+    <article class="metric">
+        <div class="metric-label">Received</div><div class="metric-value">{{ received }}</div>
+    </article>
+    <article class="metric">
+        <div class="metric-label">Ready</div><div class="metric-value">{{ ready }}</div>
+    </article>
+    <article class="metric">
+        <div class="metric-label">Median time to ready</div>
+        {% if median_hours is not None %}
+        <div class="metric-value">{{ median_hours|floatformat:1 }} hr</div>
+        <p>Based on {{ timed_requests }} request{{ timed_requests|pluralize }} with a recorded ready time.</p>
+        {% else %}
+        <p>No ready requests with a recorded turnaround time.</p>
+        {% endif %}
+    </article>
+</div>
+<div class="staff-workspace-grid office-report-charts">
+    <article class="future-panel">
+        <h2>Requests by status</h2>
+        <p>Current status of requests received in the selected range. Select a status to open its queue.</p>
+        {% if received %}
+        <div class="office-report-chart" hidden><canvas data-office-chart="status" aria-hidden="true"></canvas></div>
+        {% endif %}
+        <table class="office-report-table">
+            <thead><tr><th scope="col">Status</th><th scope="col">Requests</th></tr></thead>
+            <tbody>{% for label, count, url in status_drilldowns %}<tr><th scope="row">{% if count %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th><td>{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+    </article>
+    <article class="future-panel">
+        <h2>How long open requests have waited</h2>
+        <p>{{ open_count }} open request{{ open_count|pluralize }} across all dates. Waiting time runs from submission to now.</p>
+        {% if open_count %}
+        <div class="office-report-chart" hidden><canvas data-office-chart="age" aria-hidden="true"></canvas></div>
+        {% endif %}
+        <table class="office-report-table">
+            <thead><tr><th scope="col">Elapsed time</th><th scope="col">Open requests</th></tr></thead>
+            <tbody>{% for label, count, url in age_drilldowns %}<tr><th scope="row">{% if count %}<a href="{{ url }}">{{ label }}</a>{% else %}{{ label }}{% endif %}</th><td>{{ count }}</td></tr>{% endfor %}</tbody>
+        </table>
+    </article>
+</div>
+{{ chart_data|json_script:"office-report-chart-data" }}

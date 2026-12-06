@@ -1,0 +1,10 @@
+.env
+.env.*
+*.sqlite3
+*.sqlite3-*
+.venv/
+venv/
+tmp_iris_debug/
+validation_out/
+media/
+staticfiles/

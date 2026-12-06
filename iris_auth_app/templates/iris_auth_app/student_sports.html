@@ -1,0 +1,86 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Campus Sports | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>Campus Sports</h1>
+            <p>Join a trial, follow upcoming matches, and see who won. All times are in IST.</p>
+        </div>
+        <a href="{% url 'student_timetable' %}" class="secondary-btn">View timetable</a>
+    </header>
+    <nav class="portal-section-nav" aria-label="Campus sports sections">
+        <a href="#trials">{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %} Trials</a>
+        <a href="#fixtures">{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %} Fixtures</a>
+        <a href="#champions">{% include 'iris_auth_app/includes/portal_icon.html' with icon='chart' only %} Champions</a>
+    </nav>
+    <section aria-labelledby="trials">
+    <h2 id="trials">Sports trials</h2>
+    <div class="sports-trial-grid">
+        {% for card in cards %}
+        <article class="future-panel" id="trial-{{ card.trial.pk }}">
+            <h3>{{ card.trial.sport }}</h3>
+            <p>{{ card.trial.date|date:"l, j M Y" }} · {{ card.trial.starts_at|time:"g:i A" }}–{{ card.trial.ends_at|time:"g:i A" }}</p>
+            <p>{{ card.trial.venue }} · {{ card.trial.eligibility }}</p>
+            {% if card.trial.beginners_welcome %}<p><strong>Beginners welcome</strong></p>{% endif %}
+            <p>Sign up by {{ card.trial.signup_deadline|date:"j M Y" }}.</p>
+            {% if card.conflicts %}
+            <p><strong>Clashes with your timetable</strong></p>
+            <ul>
+                {% for conflict in card.conflicts %}
+                <li>{{ conflict.subject }} · {{ conflict.start|time:"g:i A" }}–{{ conflict.end|time:"g:i A" }}</li>
+                {% endfor %}
+            </ul>
+            {% endif %}
+            {% if card.trial.registered %}<p><strong>Place confirmed</strong></p>{% endif %}
+            <form method="post">
+                {% csrf_token %}
+                <input type="hidden" name="trial" value="{{ card.trial.pk }}">
+                {% if card.trial.registered %}
+                    {% if card.can_cancel %}<button type="submit" name="action" value="cancel" class="secondary-btn">Cancel registration</button>{% endif %}
+                {% elif card.closed %}
+                    <p>Registration closed</p>
+                {% elif card.spots %}
+                    <p>{{ card.spots }} spot{{ card.spots|pluralize }} left</p>
+                    <button type="submit" name="action" value="join" class="primary-btn">Join trial</button>
+                {% else %}
+                    <p>Trial full</p>
+                {% endif %}
+            </form>
+        </article>
+        {% empty %}
+        <div class="portal-empty sports-empty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %}<strong>No trials scheduled</strong><p>New trials will appear here when staff publish them.</p></div>
+        {% endfor %}
+    </div>
+    </section>
+    <section aria-labelledby="fixtures">
+        <h2 id="fixtures">Upcoming fixtures</h2>
+        <div class="sports-trial-grid">
+        {% for match in fixtures %}
+            <article class="future-panel">
+                <h3>{{ match.event }}</h3>
+                <p>{{ match.sport }}{% if match.is_final %} · Final{% endif %}</p>
+                <p><strong>{{ match.team_one }}</strong> vs <strong>{{ match.team_two }}</strong></p>
+                <p>{{ match.date|date:"l, j M Y" }} at {{ match.starts_at|time:"g:i A" }} · {{ match.venue }}</p>
+            </article>
+        {% empty %}
+            <div class="portal-empty sports-empty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}<strong>No upcoming matches</strong></div>
+        {% endfor %}
+        </div>
+    </section>
+    <section aria-labelledby="champions">
+        <h2 id="champions">Campus champions</h2>
+        <div class="sports-trial-grid">
+        {% for match in champions %}
+            <article class="future-panel">
+                <p>{{ match.sport }} · {{ match.date|date:"j M Y" }}</p>
+                <h3>{{ match.winner }}</h3>
+                <p>Winner of {{ match.event }}{% if match.score %} · {{ match.score }}{% endif %}</p>
+            </article>
+        {% empty %}
+            <div class="portal-empty sports-empty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='sports' only %}<strong>No champions announced</strong><p>Winners appear here after staff publish a final result.</p></div>
+        {% endfor %}
+        </div>
+    </section>
+</section>
+{% endblock %}

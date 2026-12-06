@@ -1,0 +1,4 @@
+{
+  "framework": "django",
+  "buildCommand": "python manage.py migrate --noinput"
+}

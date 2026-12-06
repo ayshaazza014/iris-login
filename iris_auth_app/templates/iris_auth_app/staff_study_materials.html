@@ -1,0 +1,31 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Manage Study Materials | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Study Materials</h1><p>Share notes and files with students in a department and semester.</p></div>
+        <a href="{% url 'staff_dashboard' %}" class="secondary-btn">Staff dashboard</a>
+    </header>
+    <article class="future-panel">
+        <h2>Add a material</h2>
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+            <div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% endfor %}
+            <p>Add a link, a file up to 20 MB, or both.</p>
+            <div><button type="submit" class="primary-btn">Publish material</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>Published materials</h2>
+        {% for resource in resources %}
+        <p><strong>{{ resource.title }}</strong> · {{ resource.subject }} · {{ resource.get_department_display }} · {{ resource.get_semester_display }}
+            {% if resource.url %} · <a href="{{ resource.url }}" target="_blank" rel="noopener noreferrer">Open link</a>{% endif %}
+            {% if resource.filename %} · <a href="{% url 'download_study_material' resource.pk %}">Download {{ resource.filename }}</a>{% endif %}
+        </p>
+        {% empty %}<p>No materials have been published yet.</p>{% endfor %}
+    </article>
+</section>
+{% endblock %}

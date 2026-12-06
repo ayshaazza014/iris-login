@@ -1,0 +1,47 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Exam Seating | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>{{ exam.subject_code }} · {{ exam.subject }}</h1><p>{{ exam.date|date:"j M Y" }} · {{ exam.starts_at|time:"g:i A" }} IST · {% if exam.published_at %}Published{% else %}Draft{% endif %}</p></div>
+        <a class="secondary-btn" href="{% url 'exam_office' %}">Back to Exam Office</a>
+    </header>
+    <div class="portal-split exam-seating-layout">
+    <article class="future-panel">
+        <h2>{% if exam.published_at %}Revise published seating{% else %}Upload seating plan{% endif %}</h2>
+        <p>Use the CSV header <code>usn,room,seat</code>. Include the building in the room field, if needed.</p>
+        <pre>usn,room,seat
+SAMPLE001,Main Block 201,A01</pre>
+        {% if exam.published_at %}<p>Include every student already on the list. A valid revision updates their seats immediately.</p>{% endif %}
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="input-group">{{ form.csv_text.label_tag }}{{ form.csv_text }}{{ form.csv_text.errors }}</div>
+            <div class="input-group">{{ form.upload.label_tag }}{{ form.upload }}{{ form.upload.errors }}</div>
+            <div><button type="submit" class="primary-btn" name="action" value="upload">{% if exam.published_at %}Apply revised seating{% else %}Validate and save draft seating{% endif %}</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>Seat assignments</h2>
+        {% if seats %}
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Seat assignments">
+        <table class="office-report-table">
+            <thead><tr><th scope="col">Student</th><th scope="col">USN</th><th scope="col">Room</th><th scope="col">Seat</th></tr></thead>
+            <tbody>{% for allocation in seats %}
+                <tr><th scope="row">{{ allocation.student.display_name }}</th><td>{{ allocation.student.student_id }}</td><td>{{ allocation.room }}</td><td>{{ allocation.seat }}</td></tr>
+            {% endfor %}</tbody>
+        </table>
+        </div>
+        {% if not exam.published_at %}
+        <form method="post" class="cta-row">
+            {% csrf_token %}
+            <button type="submit" class="primary-btn" name="action" value="publish">Publish seating to students</button>
+        </form>
+        {% endif %}
+        {% else %}
+        <div class="portal-empty">{% include 'iris_auth_app/includes/portal_icon.html' with icon='calendar' only %}<strong>No seats assigned yet</strong><p>Paste or upload a seating plan to see the room and seat assignments here.</p></div>
+        {% endif %}
+    </article>
+    </div>
+</section>
+{% endblock %}

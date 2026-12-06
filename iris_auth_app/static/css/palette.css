@@ -1,0 +1,48 @@
+:root {
+  color-scheme: light;
+  accent-color: var(--campus-primary);
+  --campus-bg: #f2e7d8;
+  --campus-card: #fff5e7;
+  --campus-text: #36251d;
+  --portal-ink: #302018;
+  --campus-muted: #70584a;
+  --campus-border: #d6baa5;
+  --campus-primary: #9a3f27;
+  --portal-action: #742d1c;
+  --campus-secondary: #f4d8c3;
+  --campus-accent: #c66542;
+  --portal-focus: #9e3b23;
+  --theme-on-accent: #fff4dd;
+  --theme-input-border: #a98570;
+  --theme-inset: #f6e6d4;
+  --theme-hover: #f9e8d6;
+  --theme-wash: #f0ccb0;
+  --theme-glow: #f4c297;
+  --theme-shadow: #4a2618;
+
+  --portal-night: #321f19;
+  --theme-dark-raised: #482a20;
+  --theme-dark-hover: #603628;
+  --theme-dark-active: #713e2c;
+  --theme-dark-line: #89604c;
+  --theme-on-dark: #ffe3c6;
+  --theme-on-dark-muted: #d8b39a;
+  --theme-on-dark-accent: #ffb787;
+  --theme-dark-focus: #ffcd9e;
+
+  --campus-success: #52601f;
+  --theme-success-soft: #edf0cd;
+  --theme-success-line: #b4bd88;
+  --campus-warning: #734912;
+  --theme-warning-soft: #fae1a9;
+  --theme-warning-line: #caa263;
+  --campus-error: #8a2b48;
+  --theme-error-soft: #f5d9dc;
+  --theme-error-line: #d4a0a6;
+  --campus-info: #345b59;
+  --theme-info-soft: #dce8da;
+  --theme-info-line: #aac7b6;
+  --theme-scanner-signal: #f9bb72;
+  --theme-scanner-confirm: #dbec92;
+  --chart-bar: #b85e37;
+}

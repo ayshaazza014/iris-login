@@ -1,0 +1,66 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Manage Sports Trials | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Manage Campus Sports</h1><p>Publish trials, schedule matches, and record winners. All times are in IST.</p></div>
+        <a class="secondary-btn" href="{% url 'staff_dashboard' %}">Back to staff dashboard</a>
+    </header>
+    <article class="future-panel">
+        <h2>Add a sports trial</h2>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            <div class="staff-workspace-grid">
+                {% for field in form %}
+                <div class="{% if field.name != 'beginners_welcome' %}input-group{% endif %}">{{ field.label_tag }} {{ field }} {{ field.errors }}</div>
+                {% endfor %}
+            </div>
+            <div><button type="submit" name="action" value="trial" class="primary-btn">Publish trial</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>Published trials</h2>
+        {% for trial in trials %}
+        <details class="staff-trial-roster">
+            <summary><strong>{{ trial.sport }}</strong> · {{ trial.date|date:"j M Y" }} · {{ trial.starts_at|time:"g:i A" }} · {{ trial.registrations.count }} of {{ trial.capacity }} registered</summary>
+            <p>{{ trial.venue }} · Sign-up deadline {{ trial.signup_deadline|date:"j M Y" }}</p>
+            <ul>
+                {% for registration in trial.registrations.all %}
+                <li>{{ registration.student.display_name }}{% if registration.student.student_id %} · {{ registration.student.student_id }}{% endif %}</li>
+                {% empty %}
+                <li>No students registered yet.</li>
+                {% endfor %}
+            </ul>
+        </details>
+        {% empty %}
+        <p>No sports trials have been published.</p>
+        {% endfor %}
+    </article>
+    <article class="future-panel">
+        <h2>Add a match fixture</h2>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            {{ fixture_form.non_field_errors }}
+            <div class="staff-workspace-grid">
+            {% for field in fixture_form %}
+                <div class="{% if field.name != 'is_final' %}input-group{% endif %}">{{ field.label_tag }} {{ field }} {{ field.errors }}</div>
+            {% endfor %}
+            </div>
+            <p>Mark a match as a championship final to publish its winner in Champions when you record the result.</p>
+            <div><button type="submit" name="action" value="fixture" class="primary-btn">Publish fixture</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>Fixtures and results</h2>
+        {% for match, result_available in matches %}
+        <section class="staff-trial-roster">
+            <h3>{{ match.event }}</h3>
+            <p>{{ match.team_one }} vs {{ match.team_two }} · {{ match.date|date:"j M Y" }} at {{ match.starts_at|time:"g:i A" }}{% if match.is_final %} · Final{% endif %}</p>
+            {% if match.outcome %}<p>{% if match.winner %}Winner: {{ match.winner }}{% else %}Draw{% endif %}{% if match.score %} · {{ match.score }}{% endif %}</p>{% endif %}
+            {% if result_available %}<a class="secondary-btn" href="{% url 'staff_sports_result' match.pk %}">{% if match.outcome %}Update{% else %}Publish{% endif %} result</a>{% endif %}
+        </section>
+        {% empty %}<p>No matches have been scheduled.</p>{% endfor %}
+    </article>
+</section>
+{% endblock %}

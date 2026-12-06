@@ -1,0 +1,28 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Office Document Queue | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>Office document queue</h1>
+            <p>{% if user.is_superuser %}Assign requests to the office staff member who will process them.{% else %}Review and process requests assigned to you.{% endif %}</p>
+        </div>
+        <div class="cta-row">
+            <a href="{% url 'office_document_report' %}" class="primary-btn">Office Service Report</a>
+            <a href="{% url 'staff_dashboard' %}" class="secondary-btn">Back to staff dashboard</a>
+        </div>
+    </header>
+    {% if applied_filter or user.is_superuser %}
+    <nav class="cta-row" aria-label="Document queue filters">
+        <a href="{% url 'office_documents' %}" class="{% if unassigned or applied_filter %}secondary-btn{% else %}primary-btn{% endif %}">{% if applied_filter %}Clear filter{% else %}All requests{% endif %}</a>
+        {% if user.is_superuser %}
+        <a href="?queue=unassigned" class="{% if unassigned %}primary-btn{% else %}secondary-btn{% endif %}">Unassigned</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+    <article class="future-panel">
+        <h2>{% if applied_filter %}{{ applied_filter }}{% elif unassigned %}Unassigned requests{% elif user.is_superuser %}All requests{% else %}Assigned to me{% endif %}</h2>
+        {% include 'iris_auth_app/documents/list.html' %}
+    </article>
+</section>
+{% endblock %}

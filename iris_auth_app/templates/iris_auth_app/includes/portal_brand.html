@@ -1,0 +1,4 @@
+<a href="{% url 'home' %}" class="brand" aria-label="SmartCampus home">
+    <span class="brand-mark">{% include 'iris_auth_app/includes/portal_icon.html' with icon='brand' only %}</span>
+    <span class="brand-copy"><strong>SmartCampus</strong>{% if user.is_authenticated %}<small>{% if user.is_staff %}Staff workspace{% else %}Student workspace{% endif %}</small>{% endif %}</span>
+</a>

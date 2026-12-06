@@ -9,8 +9,8 @@
 <div class="form-card auth-page">
     <div class="form-header">
         <span class="section-eyebrow">SMARTCAMPUS ADMINISTRATION</span>
-        <h2 class="auth-title">Enroll Staff Account</h2>
-        <p>Only a signed-in superuser can create and iris-enroll staff accounts. Staff accounts cannot sign in with a password.</p>
+        <h1 class="auth-title">Enroll Staff Account</h1>
+        <p>Enter the staff member’s details, start the camera, capture their iris, then create the account.</p>
     </div>
 
     {% if messages %}
@@ -21,20 +21,14 @@
 
     <div id="camera-status" class="message-box info" role="status" aria-live="polite">Camera is not active yet.</div>
 
-    <form id="auth-form" method="post" enctype="multipart/form-data" class="form-grid">
+    <form id="auth-form" action="{% url 'staff_register' %}" method="post" enctype="multipart/form-data" class="form-grid">
         {% csrf_token %}
+        {{ form.non_field_errors }}
+        {% for field in form %}
         <div class="input-group">
-            <label for="username">Staff username</label>
-            <input id="username" type="text" name="username" autocomplete="username" required>
+            {{ field.label_tag }}{{ field }}{{ field.errors }}
         </div>
-        <div class="input-group">
-            <label for="display_name">Staff name</label>
-            <input id="display_name" type="text" name="display_name" autocomplete="name" required>
-        </div>
-        <div class="input-group">
-            <label for="email">Email (optional)</label>
-            <input id="email" type="email" name="email" autocomplete="email">
-        </div>
+        {% endfor %}
 
         <div class="camera-panel camera-off" id="camera-panel">
             <div class="scanner-frame">

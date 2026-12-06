@@ -17,11 +17,17 @@ from django.contrib.auth import login, logout
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
-from django.http import HttpResponse, JsonResponse
+from django.db.models import Count
+from django.http import Http404, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.http import content_disposition_header
 from django.views.decorators.http import require_http_methods
+
+from .attendance_planner import AttendancePlannerForm, build_planner_records
+from .campus_tasks import student_tasks
+from .resource_booking import booking_overview
 
 from .models import (
     DEPARTMENT_CHOICES,
@@ -33,8 +39,17 @@ from .models import (
     InternalMark,
     IrisTemplate,
     IrisUser,
+    OnDutyRequest,
     PaymentRecord,
+    SportsTrial,
+    SportsMatch,
+    StudyResource,
 )
+from .on_duty import OnDutyForm, approved_on_duty_ids, lock_students, review_request, submit_request
+from .sports import (
+    SportsFixtureForm, SportsResultForm, SportsTrialForm, campus_now, change_registration, trial_cards, trial_start,
+)
+from .staff_enrollment import StaffEnrollmentForm
 from .services import (
     TEMPLATE_ENCODING_VERSION,
     detect_face_and_iris,
@@ -289,15 +304,11 @@ def home(request):
 
 @require_http_methods(["GET", "POST"])
 def register_view(request):
-    def _register_ctx(role='student', username='', display_name='', student_id='', employee_id='', department='', email='', student_department='', semester='', section=''):
+    def _register_ctx(username='', display_name='', student_id='', student_department='', semester='', section=''):
         return {
-            'selected_role': role if role in ('student', 'staff') else 'student',
             'form_username': username,
             'form_display_name': display_name,
             'form_student_id': student_id,
-            'form_employee_id': employee_id,
-            'form_department': department,
-            'form_email': email,
             'form_student_department': student_department,
             'form_semester': semester,
             'form_section': section,
@@ -308,186 +319,117 @@ def register_view(request):
         }
 
     if request.method == 'POST':
+        role = request.POST.get('role', 'student').strip().lower()
+        if role == 'staff':
+            if not (request.user.is_authenticated and request.user.is_superuser):
+                messages.error(request, 'Only authorized administrators can register staff accounts.')
+                return render(request, 'iris_auth_app/register.html', _register_ctx())
+            return staff_register_view(request)
         if is_rate_limited(request, action='register'):
             return HttpResponse('Too many attempts. Please try again later.', status=429)
 
-        role = request.POST.get('role', 'student').strip().lower()
         username = request.POST.get('username', '').strip()
         display_name = request.POST.get('display_name', '').strip()
         student_id = request.POST.get('student_id', '').strip()
         email = request.POST.get('email', '').strip()
-        employee_id = request.POST.get('employee_id', '').strip()
-        department = request.POST.get('department', '').strip()
         student_department = request.POST.get('student_department', '').strip()
         semester = request.POST.get('student_semester', '').strip()
         section = request.POST.get('student_section', '').strip().upper()
         uploaded_file = request.FILES.get('capture')
         ctx = _register_ctx(
-            role,
             username,
             display_name,
             student_id,
-            employee_id,
-            department,
-            email,
             student_department,
             semester,
             section,
         )
 
-        if role not in ['student', 'staff']:
-            messages.error(request, 'Please select a valid role (Student or Staff).')
+        if role != 'student':
+            messages.error(request, 'Please use the student registration form.')
             return render(request, 'iris_auth_app/register.html', ctx)
 
-        if role == 'student':
-            # Check authorized enrollment policy (BUG-015 / TRD FR-05)
-            if not getattr(settings, 'IRIS_ALLOW_OPEN_REGISTRATION', True) and not (request.user.is_authenticated and request.user.is_staff):
-                messages.error(request, 'Self-service registration is disabled. Contact staff for authorized enrollment.')
-                return render(request, 'iris_auth_app/register.html', ctx)
+        # Check authorized enrollment policy (BUG-015 / TRD FR-05)
+        if not getattr(settings, 'IRIS_ALLOW_OPEN_REGISTRATION', True) and not (request.user.is_authenticated and request.user.is_staff):
+            messages.error(request, 'Self-service registration is disabled. Contact staff for authorized enrollment.')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
-            if not username or not display_name or not student_id:
-                messages.error(request, 'Please complete all account fields.')
-                return render(request, 'iris_auth_app/register.html', ctx)
+        if not username or not display_name or not student_id:
+            messages.error(request, 'Please complete all account fields.')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
-            valid_departments = {choice[0] for choice in DEPARTMENT_CHOICES}
-            valid_semesters = {choice[0] for choice in SEMESTER_CHOICES}
-            valid_sections = {choice[0] for choice in SECTION_CHOICES}
-            if (
-                student_department not in valid_departments
-                or semester not in valid_semesters
-                or section not in valid_sections
-            ):
-                messages.error(request, 'Please select a valid Department, Semester, and Section.')
-                return render(request, 'iris_auth_app/register.html', ctx)
+        valid_departments = {choice[0] for choice in DEPARTMENT_CHOICES}
+        valid_semesters = {choice[0] for choice in SEMESTER_CHOICES}
+        valid_sections = {choice[0] for choice in SECTION_CHOICES}
+        if (
+            student_department not in valid_departments
+            or semester not in valid_semesters
+            or section not in valid_sections
+        ):
+            messages.error(request, 'Please select a valid Department, Semester, and Section.')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
-            if student_department != 'CSE' and section == 'B':
-                messages.error(request, 'Section B is available only for CSE students.')
-                return render(request, 'iris_auth_app/register.html', ctx)
+        if student_department != 'CSE' and section == 'B':
+            messages.error(request, 'Section B is available only for CSE students.')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
-            if IrisUser.objects.filter(username__iexact=username).exists():
-                messages.error(
-                    request,
-                    'An account with this username already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
+        if IrisUser.objects.filter(username__iexact=username).exists():
+            messages.error(
+                request,
+                'An account with this username already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
+            )
+            return render(request, 'iris_auth_app/register.html', ctx)
+
+        if IrisUser.objects.filter(student_id__iexact=student_id).exists():
+            messages.error(
+                request,
+                'An account with this student ID already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
+            )
+            return render(request, 'iris_auth_app/register.html', ctx)
+
+        if uploaded_file is None:
+            messages.error(request, 'Please upload an iris image or capture one with the camera before creating the account.')
+            return render(request, 'iris_auth_app/register.html', ctx)
+
+        try:
+            image = _decode_capture(uploaded_file)
+            code, mask = extract_template_from_image(image)
+            sec_code, sec_mask = extract_secondary_template_from_image(image)
+            facial_features = extract_facial_features(image)
+            face_embedding = extract_face_embedding(image)
+            with transaction.atomic():
+                user = IrisUser.objects.create_user(
+                    username=username,
+                    display_name=display_name,
+                    student_id=student_id,
+                    email=email,
+                    department=student_department,
+                    semester=semester,
+                    section=section,
+                    password=None,
                 )
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            if IrisUser.objects.filter(student_id__iexact=student_id).exists():
-                messages.error(
-                    request,
-                    'An account with this student ID already exists. Do not register it again; ask authorized staff to re-enroll its iris.',
+                ensure_iris_template_for_user(
+                    user,
+                    code,
+                    mask,
+                    secondary_code_array=sec_code,
+                    secondary_mask_array=sec_mask,
+                    facial_features_array=facial_features,
+                    face_embedding_array=face_embedding,
                 )
-                return render(request, 'iris_auth_app/register.html', ctx)
 
-            if uploaded_file is None:
-                messages.error(request, 'Please upload an iris image or capture one with the camera before creating the account.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            try:
-                image = _decode_capture(uploaded_file)
-                code, mask = extract_template_from_image(image)
-                sec_code, sec_mask = extract_secondary_template_from_image(image)
-                facial_features = extract_facial_features(image)
-                face_embedding = extract_face_embedding(image)
-                with transaction.atomic():
-                    user = IrisUser.objects.create_user(
-                        username=username,
-                        display_name=display_name,
-                        student_id=student_id,
-                        email=email,
-                        department=student_department,
-                        semester=semester,
-                        section=section,
-                        password=None,
-                    )
-                    ensure_iris_template_for_user(
-                        user,
-                        code,
-                        mask,
-                        secondary_code_array=sec_code,
-                        secondary_mask_array=sec_mask,
-                        facial_features_array=facial_features,
-                        face_embedding_array=face_embedding,
-                    )
-
-                messages.success(request, f'Enrollment successful for {user.display_name}. You can now log in using your iris.')
-                return redirect('login')
-            except ValidationError as exc:
-                messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html', ctx)
-            except IntegrityError:
-                messages.error(request, 'That username or student ID was registered at the same time. Please check the values and try again.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-            except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
-                logger.exception('Unexpected error while enrolling an iris account.')
-                messages.error(request, 'Iris enrollment failed. Please capture a clearer eye image and try again.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-        elif role == 'staff':
-            if not (request.user.is_authenticated and request.user.is_superuser):
-                messages.error(request, 'Only authorized administrators can register staff accounts.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            if not username or not display_name:
-                messages.error(request, 'Please enter the staff username and name.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            if IrisUser.objects.filter(username__iexact=username).exists():
-                messages.error(request, 'That username is already registered.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            if uploaded_file is None:
-                messages.error(request, 'Please upload an iris image or capture one with the camera before creating the account.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            try:
-                image = _decode_capture(uploaded_file)
-                code, mask = extract_template_from_image(image)
-                sec_code, sec_mask = extract_secondary_template_from_image(image)
-                facial_features = extract_facial_features(image)
-                face_embedding = extract_face_embedding(image)
-            except ValidationError as exc:
-                messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html', ctx)
-            except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
-                logger.exception('Unexpected error while extracting a staff enrollment template.')
-                messages.error(request, 'Staff enrollment failed. Please capture a clearer eye image and try again.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            try:
-                with transaction.atomic():
-                    staff_user = IrisUser.objects.create_user(
-                        username=username,
-                        display_name=display_name,
-                        email=email,
-                        password=None,
-                        is_staff=True,
-                        is_superuser=False,
-                    )
-                    if employee_id and not staff_user.student_id:
-                        staff_user.student_id = employee_id
-                        staff_user.save(update_fields=['student_id'])
-                    ensure_iris_template_for_user(
-                        staff_user,
-                        code,
-                        mask,
-                        secondary_code_array=sec_code,
-                        secondary_mask_array=sec_mask,
-                        facial_features_array=facial_features,
-                        face_embedding_array=face_embedding,
-                    )
-            except ValidationError as exc:
-                messages.error(request, str(exc))
-                return render(request, 'iris_auth_app/register.html', ctx)
-            except IntegrityError:
-                messages.error(request, 'That username was registered at the same time. Please choose another username.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-            except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
-                logger.exception('Unexpected error while creating a staff iris account.')
-                messages.error(request, 'Staff enrollment failed. No staff account was created.')
-                return render(request, 'iris_auth_app/register.html', ctx)
-
-            messages.success(request, f'Staff account {username} was created and enrolled.')
-            return redirect('staff_login')
+            messages.success(request, f'Enrollment successful for {user.display_name}. You can now log in using your iris.')
+            return redirect('login')
+        except ValidationError as exc:
+            messages.error(request, str(exc))
+            return render(request, 'iris_auth_app/register.html', ctx)
+        except IntegrityError:
+            messages.error(request, 'That username or student ID was registered at the same time. Please check the values and try again.')
+            return render(request, 'iris_auth_app/register.html', ctx)
+        except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
+            logger.exception('Unexpected error while enrolling an iris account.')
+            messages.error(request, 'Iris enrollment failed. Please capture a clearer eye image and try again.')
+            return render(request, 'iris_auth_app/register.html', ctx)
 
     return render(request, 'iris_auth_app/register.html', _register_ctx())
 
@@ -495,6 +437,7 @@ def register_view(request):
 @require_http_methods(["GET", "POST"])
 def staff_login_view(request):
     context = _login_render_context(staff_only=True)
+    context['identifier'] = request.POST.get('identifier', '').strip()
     if request.method == 'POST':
         is_ajax = (
             request.headers.get('x-requested-with') == 'XMLHttpRequest'
@@ -522,7 +465,7 @@ def staff_login_view(request):
             messages.error(request, payload['message'])
             return render(request, 'iris_auth_app/staff_login.html', context)
 
-        identifier = request.POST.get('identifier', '').strip()
+        identifier = context['identifier']
         try:
             image = _decode_capture(request.FILES.get('capture'))
             det_info = _get_detection_payload(image) if is_ajax else None
@@ -608,25 +551,26 @@ def staff_login_view(request):
     return render(request, 'iris_auth_app/staff_login.html', context)
 
 
-@login_required(login_url='staff_login')
+@login_required(login_url='admin:login')
 @require_http_methods(["GET", "POST"])
 def staff_register_view(request):
     if not request.user.is_superuser:
         raise PermissionDenied
 
+    form = StaffEnrollmentForm(request.POST if request.method == 'POST' else None)
+    context = {'form': form}
     if request.method == 'POST':
-        username = request.POST.get('username', '').strip()
-        display_name = request.POST.get('display_name', '').strip()
-        email = request.POST.get('email', '').strip()
+        if is_rate_limited(request, action='staff_register'):
+            return HttpResponse('Too many attempts. Please try again later.', status=429)
+        if not form.is_valid():
+            return render(request, 'iris_auth_app/staff_register.html', context)
+
+        account = form.cleaned_data
+        username = account['username']
         uploaded_file = request.FILES.get('capture')
-
-        if not username or not display_name:
-            messages.error(request, 'Please enter the staff username and name.')
-            return render(request, 'iris_auth_app/staff_register.html')
-
-        if IrisUser.objects.filter(username__iexact=username).exists():
-            messages.error(request, 'That username is already registered.')
-            return render(request, 'iris_auth_app/staff_register.html')
+        if uploaded_file is None:
+            messages.error(request, 'Start the camera and capture the staff member’s iris before enrolling.')
+            return render(request, 'iris_auth_app/staff_register.html', context)
 
         try:
             image = _decode_capture(uploaded_file)
@@ -636,18 +580,19 @@ def staff_register_view(request):
             face_embedding = extract_face_embedding(image)
         except ValidationError as exc:
             messages.error(request, str(exc))
-            return render(request, 'iris_auth_app/staff_register.html')
+            return render(request, 'iris_auth_app/staff_register.html', context)
         except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
             logger.exception('Unexpected error while extracting a staff enrollment template.')
             messages.error(request, 'Staff enrollment failed. Please capture a clearer eye image and try again.')
-            return render(request, 'iris_auth_app/staff_register.html')
+            return render(request, 'iris_auth_app/staff_register.html', context)
 
         try:
             with transaction.atomic():
                 staff_user = IrisUser.objects.create_user(
                     username=username,
-                    display_name=display_name,
-                    email=email,
+                    display_name=account['display_name'],
+                    student_id=account['employee_id'] or None,
+                    email=account['email'],
                     password=None,
                     is_staff=True,
                     is_superuser=False,
@@ -659,23 +604,23 @@ def staff_register_view(request):
                     secondary_code_array=sec_code,
                     secondary_mask_array=sec_mask,
                     facial_features_array=facial_features,
-                        face_embedding_array=face_embedding,
+                    face_embedding_array=face_embedding,
                 )
         except ValidationError as exc:
             messages.error(request, str(exc))
-            return render(request, 'iris_auth_app/staff_register.html')
+            return render(request, 'iris_auth_app/staff_register.html', context)
         except IntegrityError:
-            messages.error(request, 'That username was registered at the same time. Please choose another username.')
-            return render(request, 'iris_auth_app/staff_register.html')
+            messages.error(request, 'The username or staff ID is already in use. Please check both fields.')
+            return render(request, 'iris_auth_app/staff_register.html', context)
         except (cv2.error, ImportError, OSError, TypeError, ValueError, AttributeError):
             logger.exception('Unexpected error while creating a staff iris account.')
             messages.error(request, 'Staff enrollment failed. No staff account was created.')
-            return render(request, 'iris_auth_app/staff_register.html')
+            return render(request, 'iris_auth_app/staff_register.html', context)
 
         messages.success(request, f'Staff account {username} was created and enrolled.')
         return redirect('staff_login')
 
-    return render(request, 'iris_auth_app/staff_register.html')
+    return render(request, 'iris_auth_app/staff_register.html', context)
 
 
 @login_required(login_url='staff_login')
@@ -1164,7 +1109,7 @@ def _student_attendance_rows(user):
         if subject not in by_subject:
             by_subject[subject] = {'subject': subject, 'total': 0, 'attended': 0, 'absent': 0}
         by_subject[subject]['total'] += 1
-        if entry['status'] == 'present':
+        if entry['status'] in AttendanceEntry.CREDITED_STATUSES:
             by_subject[subject]['attended'] += 1
         else:
             by_subject[subject]['absent'] += 1
@@ -1239,19 +1184,23 @@ def _student_internal_mark_groups(user):
     return groups
 
 
-STUDY_MATERIAL_TEMPLATES = [
-    ('Unit 1 Notes', 'Unit-wise Notes', 'PDF'),
-    ('Unit 2 Notes', 'Unit-wise Notes', 'PDF'),
-    ('Unit 3 Notes', 'Unit-wise Notes', 'PDF'),
-    ('Unit 4 Notes', 'Unit-wise Notes', 'PDF'),
-    ('Lecture Notes', 'Lecture Notes', 'PDF'),
-    ('Presentation Slides', 'PPT', 'PPTX'),
-    ('Question Bank', 'Question Bank', 'PDF'),
-    ('Previous Year Questions', 'Previous Year Questions', 'PDF'),
-    ('Assignment Questions', 'Assignments', 'PDF'),
-    ('Important Questions', 'Important Questions', 'PDF'),
-    ('Reference Material', 'Reference Material', 'PDF'),
-]
+DEMO_SUBJECT_NOTES = {
+    ('Civil Engineering', '1'): {
+        'Basic Civil Engineering': ('Related 18CIV14/24 notes (2018 scheme)', 'https://backbencher.club/elements-of-civil-engineering/'),
+        'Engineering Chemistry': ('BCHEC102 notes (2022 scheme)', 'https://vtuhub.site/vtu/cv/1st-semester/applied-chemistry-for-civil-engg-stream'),
+        'Engineering Physics': ('BPHYC102 notes (2022 scheme)', 'https://vtuadda.com/subject/BPHYC102'),
+        'Mathematics-I': ('BMATC101 notes', 'https://vtuadda.com/subject/BMATC101'),
+    },
+    ('CSE', '5'): {
+        'Computer Networks': ('BCS502 notes', 'https://notesforvtu.in/departments/computer-science-and-engineering-cse/2022/semester-5/computer-networks-bcs502'),
+        'Software Engineering': ('BCS501 notes', 'https://vtugo.in/notes/cse/5th-sem/software-engineering-project-management-bcs501'),
+        'Theory of Computation': ('BCS503 notes', 'https://notesforvtu.in/departments/computer-science-and-engineering-cse/2022/semester-5/theory-of-computation-bcs503'),
+    },
+    ('Civil Engineering', '5'): {
+        'Construction Management': ('BCV501 notes', 'https://vtugo.in/notes/civil/5th-sem/construction-management-and-entrepreneurship-bcv501'),
+        'Foundation Engineering': ('Related BCV502 notes', 'https://vtugo.in/notes/civil/5th-sem/geotechnical-engineering-bcv502'),
+    },
+}
 
 
 @login_required(login_url='login')
@@ -1259,23 +1208,36 @@ def student_study_materials(request):
     if request.user.is_staff or request.user.is_superuser:
         raise PermissionDenied
 
+    academic_context = _student_academic_context(request.user)
+    notes = DEMO_SUBJECT_NOTES.get((academic_context['department'], academic_context['semester']), {})
     material_groups = [
         {
             'subject': subject,
-            'items': [
-                {
-                    'title': title,
-                    'category': category,
-                    'format': file_format,
-                }
-                for title, category, file_format in STUDY_MATERIAL_TEMPLATES
-            ],
+            'notes': notes.get(subject),
         }
         for subject in _timetable_subjects(request.user)
     ]
     return render(request, 'iris_auth_app/student_study_materials.html', {
         'material_groups': material_groups,
-        'academic_context': _student_academic_context(request.user),
+        'staff_resources': StudyResource.objects.filter(
+            department=academic_context['department'], semester=academic_context['semester'],
+        ).defer('file_data'),
+        'academic_context': academic_context,
+    })
+
+
+@login_required(login_url='login')
+@require_http_methods(['GET'])
+def download_study_material(request, pk):
+    resources = StudyResource.objects.exclude(filename='')
+    if not request.user.is_staff:
+        academic_context = _student_academic_context(request.user)
+        resources = resources.filter(department=academic_context['department'], semester=academic_context['semester'])
+    resource = get_object_or_404(resources, pk=pk)
+    return HttpResponse(resource.file_data, content_type='application/octet-stream', headers={
+        'Content-Disposition': content_disposition_header(True, resource.filename),
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
     })
 
 
@@ -1287,6 +1249,7 @@ def dashboard(request):
     attendance_records, _ = _student_attendance_rows(request.user)
     return render(request, 'iris_auth_app/dashboard.html', {
         'user': request.user,
+        'campus_tasks': student_tasks(request.user),
         'attendance_records': attendance_records,
         'academic_context': _student_academic_context(request.user),
     })
@@ -1296,7 +1259,11 @@ def dashboard(request):
 def staff_dashboard(request):
     if not request.user.is_staff:
         raise PermissionDenied
-    return render(request, 'iris_auth_app/staff_dashboard.html', {'user': request.user})
+    can_review = _can_review_on_duty(request.user)
+    return render(request, 'iris_auth_app/staff_dashboard.html', {
+        'can_review_on_duty': can_review,
+        'pending_duty': OnDutyRequest.objects.filter(status=OnDutyRequest.Status.PENDING).count() if can_review else 0,
+    })
 
 
 @login_required(login_url='staff_login')
@@ -1586,24 +1553,22 @@ def staff_attendance(request):
             for err in errors:
                 messages.error(request, err)
         else:
-            saved = 0
-            for student in roster:
-                status = (request.POST.get(f'status_{student.id}') or '').strip().lower()
-                if status not in ('present', 'absent'):
-                    # default to absent if not marked
-                    status = 'absent'
-                AttendanceEntry.objects.update_or_create(
-                    student=student,
-                    subject=subject,
-                    date=selected_date,
-                    defaults={
-                        'class_name': class_name,
-                        'status': status,
-                        'marked_by': request.user,
-                    },
-                )
-                saved += 1
-            messages.success(request, f'Attendance saved for {saved} student(s) on {selected_date} ({subject}).')
+            with transaction.atomic():
+                lock_students([student.pk for student in roster])
+                approved_ids = approved_on_duty_ids(subject, selected_date, roster)
+                for student in roster:
+                    status = (request.POST.get(f'status_{student.id}') or '').strip().lower()
+                    if status not in ('present', 'absent'):
+                        status = AttendanceEntry.STATUS_ABSENT
+                    if student.pk in approved_ids:
+                        status = AttendanceEntry.STATUS_ON_DUTY
+                    AttendanceEntry.objects.update_or_create(
+                        student=student,
+                        subject=subject,
+                        date=selected_date,
+                        defaults={'class_name': class_name, 'status': status, 'marked_by': request.user},
+                    )
+            messages.success(request, f'Attendance saved for {len(roster)} student(s) on {selected_date} ({subject}).')
             return redirect(f"{reverse('staff_attendance')}?class_name={class_name}&subject={subject}&date={selected_date.isoformat()}")
 
     # Refresh existing entries after potential redirect context
@@ -1612,12 +1577,15 @@ def staff_attendance(request):
         for entry in AttendanceEntry.objects.filter(subject=subject, date=selected_date, student__in=roster):
             existing_entries[entry.student_id] = entry
 
+    approved_ids = approved_on_duty_ids(subject, selected_date, roster) if subject and selected_date else set()
     student_rows = []
     for student in roster:
         entry = existing_entries.get(student.id)
         student_rows.append({
             'student': student,
-            'status': entry.status if entry else 'present',
+            'status': AttendanceEntry.STATUS_ON_DUTY if student.pk in approved_ids else (
+                entry.status if entry else AttendanceEntry.STATUS_PRESENT
+            ),
             'existing': entry is not None,
         })
 
@@ -1634,6 +1602,86 @@ def staff_attendance(request):
     }
     return render(request, 'iris_auth_app/staff_attendance.html', context)
 
+
+@login_required(login_url='login')
+@require_http_methods(['GET', 'POST'])
+def student_on_duty(request):
+    if request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+    subjects = set(_timetable_subjects(request.user))
+    subjects.update(request.user.attendance_entries.exclude(class_name='').values_list('subject', flat=True))
+    form = OnDutyForm(
+        sorted(subjects), request.POST if request.method == 'POST' else None, request.FILES or None,
+    )
+    if form.is_valid():
+        values = form.cleaned_data
+        try:
+            image = _decode_capture(values['photo'])
+        except ValidationError:
+            form.add_error('photo', 'Upload a readable PNG or JPEG permission photo under 8 MB.')
+        else:
+            encoded, photo = cv2.imencode('.jpg', image)
+            if not encoded:
+                form.add_error('photo', 'The photo could not be saved. Try another image.')
+            else:
+                if submit_request(
+                    request.user, subject=values['subject'], date=values['date'], end_date=values['end_date'],
+                    reason=values['reason'], photo=photo.tobytes(),
+                ):
+                    messages.success(request, 'On Duty request submitted for mentor review.')
+                    return redirect('student_on_duty')
+                form.add_error(None, 'A pending or approved On Duty request already covers this selection.')
+    return render(request, 'iris_auth_app/student_on_duty.html', {
+        'form': form, 'applications': request.user.on_duty_requests.defer('photo'),
+    })
+
+
+def _can_review_on_duty(user):
+    return user.is_staff and user.has_perm('iris_auth_app.review_ondutyrequest')
+
+
+@login_required(login_url='staff_login')
+@require_http_methods(['GET', 'POST'])
+def mentor_on_duty(request):
+    if not _can_review_on_duty(request.user):
+        raise PermissionDenied
+    applications = OnDutyRequest.objects.defer('photo').select_related('student', 'reviewer')
+    if request.method == 'POST':
+        decision = request.POST.get('decision')
+        if decision not in (OnDutyRequest.Status.APPROVED, OnDutyRequest.Status.REJECTED):
+            return HttpResponseBadRequest('Choose approve or reject.')
+        application_id = request.POST.get('application', '')
+        if not application_id.isascii() or not application_id.isdecimal() or len(application_id) > 19:
+            raise Http404
+        application = get_object_or_404(applications, pk=int(application_id))
+        if review_request(application, request.user, decision):
+            messages.success(request, f'On Duty request {decision}.')
+        else:
+            messages.info(request, 'This request has already been reviewed.')
+        return redirect('mentor_on_duty')
+    selected_status = request.GET.get('status', OnDutyRequest.Status.PENDING)
+    if selected_status not in OnDutyRequest.Status.values:
+        selected_status = OnDutyRequest.Status.PENDING
+    totals = dict(applications.order_by().values('status').annotate(total=Count('pk')).values_list('status', 'total'))
+    return render(request, 'iris_auth_app/mentor_on_duty.html', {
+        'applications': applications.filter(status=selected_status),
+        'selected_status': selected_status,
+        'filters': [(value, label, totals.get(value, 0)) for value, label in OnDutyRequest.Status.choices],
+    })
+
+
+@login_required(login_url='login')
+@require_http_methods(['GET'])
+def on_duty_photo(request, pk):
+    applications = OnDutyRequest.objects.all()
+    if not _can_review_on_duty(request.user):
+        applications = applications.filter(student=request.user)
+    application = get_object_or_404(applications, pk=pk)
+    return HttpResponse(application.photo, content_type='image/jpeg', headers={
+        'Cache-Control': 'private, no-store',
+        'X-Content-Type-Options': 'nosniff',
+    })
+
 @require_http_methods(["POST"])
 def logout_view(request):
     logout(request)
@@ -1646,9 +1694,15 @@ def student_attendance(request):
         raise PermissionDenied
 
     records, overall = _student_attendance_rows(request.user)
+    planner_records = build_planner_records(request.user, records)
+    planner = AttendancePlannerForm(planner_records, request.GET or None)
+    projection = planner.projection() if planner.is_valid() else None
     return render(request, 'iris_auth_app/student_attendance.html', {
         'records': records,
         'overall': overall,
+        'has_planner_records': bool(planner_records),
+        'planner': planner,
+        'projection': projection,
         'academic_context': _student_academic_context(request.user),
     })
 
@@ -1704,6 +1758,95 @@ def student_timetable(request):
         'subject_colors': subject_colors,
         'academic_context': timetable_data.get('academic_context'),
     })
+
+
+@login_required(login_url='login')
+@require_http_methods(['GET', 'POST'])
+def student_sports(request):
+    if request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        if action not in ('join', 'cancel'):
+            return HttpResponseBadRequest('Choose join or cancel.')
+        raw_id = request.POST.get('trial', '')
+        if not raw_id.isascii() or not raw_id.isdecimal() or len(raw_id) > 19:
+            raise Http404
+        try:
+            message, success = change_registration(int(raw_id), request.user, action)
+        except SportsTrial.DoesNotExist:
+            raise Http404('This trial is no longer available.') from None
+        messages.add_message(request, messages.SUCCESS if success else messages.ERROR, message)
+        return redirect('student_sports')
+
+    now = campus_now()
+    return render(request, 'iris_auth_app/student_sports.html', {
+        'cards': list(trial_cards(request.user, _timetable_payload(request.user))),
+        'fixtures': [match for match in SportsMatch.objects.filter(date__gte=now.date(), outcome='') if trial_start(match) > now],
+        'champions': SportsMatch.objects.filter(is_final=True, outcome__in=(
+            SportsMatch.Outcome.HOME, SportsMatch.Outcome.AWAY,
+        )).order_by('-date', '-starts_at', '-pk'),
+    })
+
+
+@login_required(login_url='staff_login')
+@require_http_methods(['GET', 'POST'])
+def staff_sports(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
+    action = request.POST.get('action', 'trial') if request.method == 'POST' else ''
+    if action not in ('', 'trial', 'fixture'):
+        return HttpResponseBadRequest('Choose a trial or fixture.')
+    form = SportsTrialForm(request.POST if action == 'trial' else None)
+    fixture_form = SportsFixtureForm(request.POST if action == 'fixture' else None)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Sports trial published. Students can now sign up.')
+        return redirect('staff_sports')
+    if fixture_form.is_valid():
+        fixture_form.save()
+        messages.success(request, 'Match fixture published.')
+        return redirect('staff_sports')
+    now = campus_now()
+    return render(request, 'iris_auth_app/staff_sports.html', {
+        'form': form,
+        'fixture_form': fixture_form,
+        'matches': [(match, trial_start(match) <= now) for match in SportsMatch.objects.all()],
+        'trials': SportsTrial.objects.prefetch_related('registrations__student'),
+    })
+
+
+@login_required(login_url='staff_login')
+@require_http_methods(['GET', 'POST'])
+def staff_sports_result(request, pk):
+    if not request.user.is_staff:
+        raise PermissionDenied
+    match = get_object_or_404(SportsMatch, pk=pk)
+    form = SportsResultForm(request.POST if request.method == 'POST' else None, instance=match)
+    if form.is_valid():
+        form.save()
+        messages.success(request, 'Match result published.')
+        return redirect('staff_sports')
+    return render(request, 'iris_auth_app/staff_sports_result.html', {'form': form, 'match': match})
+
+
+@login_required(login_url='login')
+def student_week(request):
+    if request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+
+    return redirect('student_timetable')
+
+
+@login_required(login_url='login')
+@require_http_methods(['GET'])
+def student_resource_booking(request):
+    if request.user.is_staff or request.user.is_superuser:
+        raise PermissionDenied
+    return render(request, 'iris_auth_app/resources/student.html', booking_overview(
+        request.user, _timetable_payload(request.user),
+    ))
 
 
 @login_required(login_url='login')

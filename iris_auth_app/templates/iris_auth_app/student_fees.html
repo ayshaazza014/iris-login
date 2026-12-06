@@ -28,7 +28,7 @@
         </div>
 
         {% if rows %}
-        <div style="overflow-x:auto;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Fee records">
             <table style="width:100%; border-collapse: collapse;">
                 <thead>
                     <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
@@ -47,17 +47,17 @@
                         <td style="padding:10px;">{{ row.paid_display }}</td>
                         <td style="padding:10px;">
                             {{ row.remaining_display }}
-                            {% if row.credit > 0 %}<div style="font-size:0.85em; color:#0e6251;">Credit {{ row.credit_display }}</div>{% endif %}
+                            {% if row.credit > 0 %}<div style="font-size:0.85em; color:var(--campus-success);">Credit {{ row.credit_display }}</div>{% endif %}
                         </td>
                         <td style="padding:10px;">
                             {% if row.status == 'Paid' %}
-                                <span style="color:#155724; font-weight:600;">Paid</span>
+                                <span style="color:var(--campus-success); font-weight:600;">Paid</span>
                             {% elif row.status == 'Partially Paid' %}
-                                <span style="color:#856404; font-weight:600;">Partially Paid</span>
+                                <span style="color:var(--campus-warning); font-weight:600;">Partially Paid</span>
                             {% elif row.status == 'Pending' %}
-                                <span style="color:#721c24; font-weight:600;">Pending</span>
+                                <span style="color:var(--campus-error); font-weight:600;">Pending</span>
                             {% else %}
-                                <span style="color:#6c757d; font-weight:600;">Upcoming</span>
+                                <span style="color:var(--campus-muted); font-weight:600;">Upcoming</span>
                             {% endif %}
                         </td>
                     </tr>

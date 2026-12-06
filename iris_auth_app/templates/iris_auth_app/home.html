@@ -5,47 +5,36 @@
 {% block content %}
 <section class="hero campus-hero">
     <div class="hero-copy">
-        <div class="kicker">SMART CAMPUS PORTAL</div>
-        <h1>Welcome to <span>SmartCampus</span></h1>
-        <p class="subtitle">Your Campus. Your Identity. Your Access.</p>
-        <p class="hero-description">A secure, convenient way for students and staff to access their campus portal through iris-based authentication.</p>
+        <p class="section-eyebrow">SmartCampus</p>
+        <h1>Your campus, <span>in one place.</span></h1>
+        <p class="hero-description">Check your timetable, find your exam seat, and access student services with your campus iris sign-in.</p>
 
         <div class="cta-row">
-            <a href="{% url 'login' %}" class="primary-btn">Get Started</a>
-            <a href="#how-it-works" class="secondary-btn">Learn How It Works</a>
+            <a href="{% url 'login' %}" class="primary-btn">Student sign-in</a>
+            <a href="{% url 'staff_login' %}" class="secondary-btn">Staff sign-in</a>
+            <a href="#how-it-works" class="text-link">How iris sign-in works</a>
         </div>
 
         <p class="hero-note">Built as an academic project prototype. Iris recognition is not liveness detection.</p>
     </div>
 
-    <aside class="campus-visual" aria-label="SmartCampus secure identity overview">
-        <div class="visual-topline"><span class="visual-dot"></span> CAMPUS IDENTITY</div>
-        <div class="visual-emblem" aria-hidden="true">
-            <svg viewBox="0 0 64 64" focusable="false">
-                <path d="M5 24 32 11l27 13-27 13L5 24Z"></path>
-                <path d="M16 30v13c9 8 23 8 32 0V30M58 24v17"></path>
-            </svg>
-        </div>
-        <p class="visual-label">One secure identity</p>
-        <h2>Access, made personal.</h2>
-        <div class="visual-divider"></div>
-        <div class="visual-status"><span class="status-check" aria-hidden="true">✓</span><span>Identity verified on the server</span></div>
-        <div class="visual-bottom"><span>SMARTCAMPUS</span><span>SECURE ACCESS</span></div>
+    <aside class="campus-visual campus-access-card" aria-labelledby="campus-access-title">
+        <h2 id="campus-access-title">Campus access</h2>
+        <a href="{% url 'login' %}">{% include 'iris_auth_app/includes/portal_icon.html' with icon='brand' only %}<span><strong>Student workspace</strong><small>Classes, exams, and campus services</small></span>{% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+        <a href="{% url 'staff_login' %}">{% include 'iris_auth_app/includes/portal_icon.html' with icon='work' only %}<span><strong>Staff workspace</strong><small>Academic tools and student requests</small></span>{% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
+        <a href="{% url 'register' %}">{% include 'iris_auth_app/includes/portal_icon.html' with icon='duty' only %}<span><strong>Student registration</strong><small>Set up your campus iris sign-in</small></span>{% include 'iris_auth_app/includes/portal_icon.html' with icon='arrow' only %}</a>
     </aside>
 </section>
 
 <section id="how-it-works" class="how-section">
     <div class="section-heading">
-        <span class="section-eyebrow">A SIMPLE, SECURE FLOW</span>
-        <h2>How it works</h2>
-        <p>Three steps connect your identity to your campus access.</p>
+        <h2>How iris sign-in works</h2>
     </div>
     <div class="card-grid">
         <article class="feature-card">
             <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M12 3 4 7v5c0 5 3.4 8 8 9 4.6-1 8-4 8-9V7l-8-4Z"></path><path d="m9 12 2 2 4-4"></path></svg>
             </span>
-            <span class="step-number">01 / ENROLL</span>
             <h3>Register Your Identity</h3>
             <p>Students enter their registration details and enroll an iris template with an image upload or camera capture.</p>
         </article>
@@ -53,7 +42,6 @@
             <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3"></circle><path d="M2 12h2m16 0h2M12 2v2m0 16v2"></path></svg>
             </span>
-            <span class="step-number">02 / VERIFY</span>
             <h3>Verify Your Identity</h3>
             <p>The server compares the submitted iris image with active, compatible registered templates.</p>
         </article>
@@ -61,7 +49,6 @@
             <span class="feature-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><path d="M4 20V8l8-5 8 5v12H4Z"></path><path d="M9 20v-6h6v6M8 9h.01M16 9h.01"></path></svg>
             </span>
-            <span class="step-number">03 / ACCESS</span>
             <h3>Access Your Campus Portal</h3>
             <p>A successful unique match opens the dashboard permitted for that account type.</p>
         </article>

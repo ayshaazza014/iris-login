@@ -1,0 +1,90 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Internship Board | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Internship Board</h1><p>Find opportunities and track where you have applied.</p></div>
+        <a class="secondary-btn" href="{% url 'placement_student' %}">Placement Training</a>
+    </header>
+    <form class="future-panel form-grid" method="get">
+        <div class="input-group"><label for="internship-query">Role, company or location</label><input id="internship-query" name="q" value="{{ query }}" maxlength="140"></div>
+        <div class="input-group"><label for="internship-mode">Work arrangement</label>
+            <select id="internship-mode" name="mode">
+                <option value="">All arrangements</option>
+                {% for value, label in modes %}<option value="{{ value }}" {% if mode == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+        <div><button class="primary-btn">Filter internships</button></div>
+    </form>
+    <article class="future-panel">
+        <h2>Staff posts</h2>
+        {% for post in posts %}
+        <section>
+            <h3>{{ post.title }} · {{ post.company }}</h3>
+            <p>{{ post.get_mode_display }}{% if post.location %} · {{ post.location }}{% endif %} · Apply by {{ post.deadline|date:"j M Y" }}</p>
+            <p>{{ post.eligibility }}</p>
+            <div class="cta-row">
+                <a class="primary-btn" href="{{ post.apply_url }}" target="_blank" rel="noopener noreferrer">Apply on {{ post.source }}</a>
+                <form method="post">{% csrf_token %}
+                    <input type="hidden" name="internship" value="{{ post.pk }}">
+                    <button class="secondary-btn" name="action" value="saved">Save</button>
+                </form>
+            </div>
+        </section>
+        {% empty %}<p>No open internships match these filters.</p>{% endfor %}
+    </article>
+    <article class="future-panel">
+        <h2>Live Internships · Jooble India</h2>
+        {% if mode %}<p>The work arrangement filter applies to staff posts. Jooble results use the search text.</p>{% endif %}
+        {% if live_status == 'unconfigured' %}
+        <p>The Jooble India feed hasn’t been connected yet.</p>
+        {% elif live_status == 'unavailable' %}
+        <p>Jooble listings are temporarily unavailable.</p>
+        {% else %}
+        {% if live_status == 'cached' %}<p>Showing the last available listings while Jooble is unavailable.</p>{% endif %}
+        {% for post in live_posts %}
+        <section>
+            <h3>{{ post.title }}{% if post.company %} · {{ post.company }}{% endif %}</h3>
+            {% if post.location %}<p>{{ post.location }}</p>{% endif %}
+            <a class="secondary-btn" href="{{ post.link }}" target="_blank" rel="noopener noreferrer">View listing on Jooble</a>
+        </section>
+        {% empty %}<p>No Jooble internships match your search.</p>{% endfor %}
+        {% endif %}
+    </article>
+    <article class="future-panel">
+        <h2>My internships</h2>
+        {% for bookmark in saved %}
+        {% with post=bookmark.internship %}
+        <section>
+            <h3>{{ post.title }} · {{ post.company }}</h3>
+            <p>{{ bookmark.get_status_display }} · Apply by {{ post.deadline|date:"j M Y" }}{% if not post.is_open or post.deadline < today %} · Closed{% endif %}</p>
+            <div class="cta-row">
+                {% if post.is_open and post.deadline >= today %}
+                <a class="primary-btn" href="{{ post.apply_url }}" target="_blank" rel="noopener noreferrer">Apply on {{ post.source }}</a>
+                {% endif %}
+                <form method="post" class="cta-row">{% csrf_token %}
+                    <input type="hidden" name="internship" value="{{ post.pk }}">
+                    {% if bookmark.status == 'saved' %}<button class="secondary-btn" name="action" value="applied">Mark as applied</button>{% endif %}
+                    <button class="secondary-btn" name="action" value="remove">Remove</button>
+                </form>
+            </div>
+        </section>
+        {% endwith %}
+        {% empty %}<p>Saved internships and applications will appear here.</p>{% endfor %}
+    </article>
+    <article class="future-panel">
+        <h2>Explore more internships</h2>
+        <div class="cta-row">
+            <a class="secondary-btn" href="https://www.linkedin.com/jobs/search/?keywords=internship&amp;location=India" target="_blank" rel="noopener noreferrer">Search LinkedIn</a>
+            <a class="secondary-btn" href="https://in.indeed.com/jobs?q=internship" target="_blank" rel="noopener noreferrer">Search Indeed</a>
+        </div>
+        {% if indeed_partner and indeed_placement %}
+        <h3>Internships on Indeed</h3>
+        <div data-indeed-plugin-type="job-search" data-indeed-partner-app-id="{{ indeed_partner }}"
+             data-indeed-placement-id="{{ indeed_placement }}" data-indeed-search-what="internship"
+             data-indeed-search-where="India"></div>
+        <script src="https://plugins.indeed.com/publisher-plugin/main.js" crossorigin defer></script>
+        {% endif %}
+    </article>
+</section>
+{% endblock %}

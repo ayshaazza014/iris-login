@@ -1,3 +1,4 @@
+from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import patch
 
@@ -9,7 +10,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import Client, TestCase
 
-from .models import AttendanceRecord, IrisTemplate, IrisUser
+from .models import AttendanceEntry, AttendanceRecord, IrisTemplate, IrisUser
 from .services import (
     TEMPLATE_ENCODING_VERSION,
     ensure_iris_template_for_user,
@@ -45,6 +46,60 @@ def login_profile(name='Demo Student', usn='S-DEMO', department='CSE', semester=
         'semester': semester,
         'section': section,
     }
+
+
+class AttendancePlannerTests(TestCase):
+    def setUp(self):
+        student = IrisUser.objects.create_user(username='planner-student')
+        self.client.force_login(student)
+        self.subject = 'Algorithms'
+        AttendanceEntry.objects.bulk_create([
+            AttendanceEntry(
+                student=student, class_name='CSE A', subject=self.subject,
+                date=date(2026, 9, 1) + timedelta(days=index),
+                status=AttendanceEntry.STATUS_PRESENT if index < 14 else AttendanceEntry.STATUS_ABSENT,
+            )
+            for index in range(20)
+        ])
+        AttendanceEntry.objects.create(
+            student=student, subject=self.subject, date=date(2026, 8, 3),
+            status=AttendanceEntry.STATUS_ABSENT,
+        )
+
+    def test_uses_recorded_attendance_and_compares_scenarios(self):
+        response = self.client.get('/attendance/', {
+            'subject': self.subject, 'target': 75, 'upcoming': 4, 'missed': 1,
+        })
+        self.assertContains(response, '14 of 20 classes attended')
+        self.assertContains(response, '4 classes')
+        self.assertContains(response, '70.83%')
+        self.assertContains(response, '75.00%')
+        self.assertContains(response, 'Your scenario falls below the target.')
+
+    def test_flags_unreachable_target(self):
+        response = self.client.get('/attendance/', {
+            'subject': self.subject, 'target': 100, 'upcoming': 4, 'missed': 0,
+        })
+        self.assertContains(response, 'future attendance cannot bring the total to 100%')
+        self.assertContains(response, 'even with perfect attendance')
+
+    def test_rejects_more_absences_than_upcoming_classes(self):
+        response = self.client.get('/attendance/', {
+            'subject': self.subject, 'target': 75, 'upcoming': 4, 'missed': 5,
+        })
+        self.assertContains(response, 'Enter a number no greater than the upcoming classes.')
+        self.assertIsNone(response.context['projection'])
+
+
+class StudentWeekTests(TestCase):
+    def test_legacy_my_week_link_redirects_to_timetable(self):
+        student = IrisUser.objects.create_user(username='week-student')
+        self.client.force_login(student)
+        self.assertRedirects(self.client.get('/my-week/'), '/timetable/')
+
+    def test_staff_cannot_open_the_student_planner(self):
+        self.client.force_login(IrisUser.objects.create_user(username='week-staff', is_staff=True))
+        self.assertEqual(self.client.get('/my-week/').status_code, 403)
 
 
 class IrisTemplateModelTests(TestCase):
@@ -742,6 +797,39 @@ class IrisVerificationTests(TestCase):
         response = self.client.get('/staff/register/')
 
         self.assertEqual(response.status_code, 403)
+
+    def test_staff_enrollment_prompts_for_admin_login_and_rejects_public_staff_registration(self):
+        self.assertRedirects(
+            self.client.get('/staff/register/'), '/admin/login/?next=/staff/register/',
+            fetch_redirect_response=False,
+        )
+        self.assertNotContains(self.client.get('/register/'), 'value="staff"')
+        response = self.client.post('/register/', {'role': 'staff', 'username': 'public-staff'})
+        self.assertContains(response, 'Only authorized administrators can register staff accounts.')
+        self.assertFalse(IrisUser.objects.filter(username='public-staff').exists())
+
+    def test_staff_id_is_saved_and_works_for_iris_login(self):
+        admin = IrisUser.objects.create_superuser(username='iris-enrollment-admin', password='testing-only')
+        self.client.force_login(admin)
+        registered = self.client.post('/staff/register/', {
+            'username': 'registered-staff', 'display_name': 'Registered Staff',
+            'employee_id': 'EMP-209', 'capture': make_sample_eye_capture(),
+        })
+        self.assertRedirects(registered, '/staff/login/')
+        staff = IrisUser.objects.get(username='registered-staff')
+        self.assertEqual(staff.student_id, 'EMP-209')
+
+        duplicate = self.client.post('/staff/register/', {
+            'username': 'another-staff', 'display_name': 'Another Staff', 'employee_id': 'emp-209',
+        })
+        self.assertContains(duplicate, 'This staff ID is already used')
+        self.assertContains(duplicate, 'another-staff')
+        self.assertFalse(IrisUser.objects.filter(username='another-staff').exists())
+
+        self.client.logout()
+        signed_in = self.client.post('/staff/login/', {'identifier': 'EMP-209', 'capture': make_sample_eye_capture()})
+        self.assertRedirects(signed_in, '/staff/dashboard/')
+        self.assertEqual(int(self.client.session['_auth_user_id']), staff.pk)
 
     def test_superuser_can_create_staff_account_without_superuser_privileges(self):
         superuser = IrisUser.objects.create_superuser(

@@ -122,6 +122,8 @@ async function startCamera() {
       setStatus('Camera is on. Center your eye in the frame, then press Scan Iris.', 'camera-ready');
       startLiveScanner();
       if (cameraPanel) cameraPanel.classList.add('scanning');
+    } else if (authForm?.dataset.cameraSubmit === 'true') {
+      setStatus('Camera is on. Look straight at the camera and select Scan Iris & Login.', 'camera-ready');
     } else {
       setStatus('Camera is on. Position your eye within the frame and click Capture Iris.', 'camera-ready');
     }
@@ -493,6 +495,11 @@ if (authForm) {
       return;
     }
 
+    if (authForm.dataset.cameraSubmit === 'true' && stream && !captureFrame()) {
+      event.preventDefault();
+      return;
+    }
+
     if (authForm.dataset.autoCapture === 'true' && stream) {
       event.preventDefault();
       setStatus('Scanning live iris frame…', 'scanning');
@@ -515,7 +522,9 @@ if (authForm) {
     }
 
     event.preventDefault();
-    if (authForm.dataset.autoCapture === 'true') {
+    if (authForm.dataset.cameraSubmit === 'true') {
+      setStatus('Start the camera before selecting Scan Iris & Login.', 'idle');
+    } else if (authForm.dataset.autoCapture === 'true') {
       setStatus('Start the live camera or choose an iris image to continue.', 'idle');
     } else {
       setStatus('Please upload an iris image or capture one with the camera before continuing.', 'failure');

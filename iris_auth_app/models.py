@@ -73,9 +73,12 @@ class AttendanceRecord(models.Model):
 class AttendanceEntry(models.Model):
     STATUS_PRESENT = 'present'
     STATUS_ABSENT = 'absent'
+    STATUS_ON_DUTY = 'on_duty'
+    CREDITED_STATUSES = (STATUS_PRESENT, STATUS_ON_DUTY)
     STATUS_CHOICES = [
         (STATUS_PRESENT, 'Present'),
         (STATUS_ABSENT, 'Absent'),
+        (STATUS_ON_DUTY, 'On Duty'),
     ]
 
     student = models.ForeignKey(
@@ -103,6 +106,46 @@ class AttendanceEntry(models.Model):
 
     def __str__(self):
         return f'{self.student.username} - {self.subject} - {self.date} - {self.status}'
+
+
+class OnDutyRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'pending', 'Pending'
+        APPROVED = 'approved', 'Approved'
+        REJECTED = 'rejected', 'Rejected'
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='on_duty_requests')
+    subject = models.CharField(max_length=120, blank=True)
+    date = models.DateField()
+    end_date = models.DateField(null=True, blank=True)
+    reason = models.CharField(max_length=500)
+    photo = models.BinaryField()
+    status = models.CharField(max_length=8, choices=Status.choices, default=Status.PENDING)
+    submitted_at = models.DateTimeField(auto_now_add=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewer = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='reviewed_on_duty_requests',
+    )
+
+    class Meta:
+        ordering = ('-submitted_at', '-pk')
+        permissions = [('review_ondutyrequest', 'Can review student On Duty requests')]
+        constraints = [
+            models.CheckConstraint(
+                check=(models.Q(end_date__isnull=True) & ~models.Q(subject=''))
+                | models.Q(end_date__isnull=False, end_date__gte=models.F('date'), subject=''),
+                name='valid_on_duty_scope_and_dates',
+            ),
+            models.UniqueConstraint(
+                fields=('student', 'subject', 'date'), condition=models.Q(status__in=('pending', 'approved')),
+                name='unique_active_on_duty_request',
+            ),
+        ]
+
+    @property
+    def scope_label(self):
+        return 'All periods' if self.end_date else self.subject
 
 
 class FeeRecord(models.Model):
@@ -221,6 +264,316 @@ class TimetableEntry(models.Model):
 
     def __str__(self):
         return f'{self.student.username} - {self.day} {self.start_time} {self.subject}'
+
+
+class SportsTrial(models.Model):
+    sport = models.CharField(max_length=100)
+    venue = models.CharField(max_length=160)
+    date = models.DateField()
+    starts_at = models.TimeField('start time (IST)')
+    ends_at = models.TimeField('end time (IST)')
+    signup_deadline = models.DateField('sign-up deadline (IST)')
+    capacity = models.PositiveIntegerField()
+    beginners_welcome = models.BooleanField(default=False)
+    eligibility = models.CharField(max_length=240, default='Open to all students')
+
+    class Meta:
+        ordering = ('date', 'starts_at', 'pk')
+        constraints = [
+            models.CheckConstraint(check=models.Q(capacity__gt=0), name='sports_trial_positive_capacity'),
+            models.CheckConstraint(check=models.Q(ends_at__gt=models.F('starts_at')), name='sports_trial_time_order'),
+            models.CheckConstraint(check=models.Q(signup_deadline__lte=models.F('date')), name='sports_trial_deadline_order'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.pk and self.capacity is not None and self.registrations.count() > self.capacity:
+            raise ValidationError({'capacity': 'Capacity must cover all confirmed registrations.'})
+
+    def __str__(self):
+        return f'{self.sport} · {self.date}'
+
+
+class SportsRegistration(models.Model):
+    trial = models.ForeignKey(SportsTrial, on_delete=models.CASCADE, related_name='registrations')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    registered_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('trial', 'student'), name='sports_trial_unique_student'),
+        ]
+
+
+class SportsMatch(models.Model):
+    class Outcome(models.TextChoices):
+        HOME = 'home', 'First team wins'
+        AWAY = 'away', 'Second team wins'
+        DRAW = 'draw', 'Draw'
+
+    sport = models.CharField(max_length=100)
+    event = models.CharField('event or tournament', max_length=140)
+    team_one = models.CharField('first team', max_length=100)
+    team_two = models.CharField('second team', max_length=100)
+    venue = models.CharField(max_length=160)
+    date = models.DateField()
+    starts_at = models.TimeField('start time (IST)')
+    is_final = models.BooleanField('championship final', default=False)
+    outcome = models.CharField(max_length=4, choices=Outcome.choices, blank=True)
+    score = models.CharField(max_length=80, blank=True)
+
+    class Meta:
+        ordering = ('date', 'starts_at', 'pk')
+
+    @property
+    def winner(self):
+        return {self.Outcome.HOME: self.team_one, self.Outcome.AWAY: self.team_two}.get(self.outcome, '')
+
+    def clean(self):
+        super().clean()
+        if self.team_one.strip().casefold() == self.team_two.strip().casefold():
+            raise ValidationError({'team_two': 'Choose a different team.'})
+        if self.is_final and self.outcome == self.Outcome.DRAW:
+            raise ValidationError({'outcome': 'A championship final needs a winning team.'})
+
+
+class AptitudeQuiz(models.Model):
+    title = models.CharField(max_length=140)
+    opens_at = models.DateTimeField()
+    closes_at = models.DateTimeField()
+    duration_minutes = models.PositiveSmallIntegerField()
+    published_week = models.DateField(null=True, unique=True, editable=False)
+
+    class Meta:
+        ordering = ('-opens_at', '-pk')
+
+    def clean(self):
+        super().clean()
+        if self.opens_at and self.closes_at and self.opens_at >= self.closes_at:
+            raise ValidationError({'closes_at': 'The deadline must be after the opening time.'})
+        if self.duration_minutes is not None and not 1 <= self.duration_minutes <= 180:
+            raise ValidationError({'duration_minutes': 'Enter a duration from 1 to 180 minutes.'})
+
+
+class AptitudeQuestion(models.Model):
+    OPTIONS = [(number, f'Option {number}') for number in range(1, 5)]
+    quiz = models.ForeignKey(AptitudeQuiz, on_delete=models.CASCADE, related_name='questions')
+    topic = models.CharField(max_length=80)
+    prompt = models.TextField(max_length=1200)
+    option_1 = models.CharField(max_length=260)
+    option_2 = models.CharField(max_length=260)
+    option_3 = models.CharField(max_length=260)
+    option_4 = models.CharField(max_length=260)
+    correct_option = models.PositiveSmallIntegerField(choices=OPTIONS)
+    explanation = models.TextField(max_length=1600)
+
+    class Meta:
+        ordering = ('pk',)
+
+    @property
+    def options(self):
+        return ((1, self.option_1), (2, self.option_2), (3, self.option_3), (4, self.option_4))
+
+
+class AptitudeAttempt(models.Model):
+    quiz = models.ForeignKey(AptitudeQuiz, on_delete=models.CASCADE, related_name='attempts')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    started_at = models.DateTimeField()
+    submitted_at = models.DateTimeField(null=True)
+    answers = models.JSONField(default=dict)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('quiz', 'student'), name='one_aptitude_attempt_per_quiz'),
+        ]
+
+
+class InternshipPost(models.Model):
+    class Mode(models.TextChoices):
+        ONSITE = 'onsite', 'On-site'
+        REMOTE = 'remote', 'Remote'
+        HYBRID = 'hybrid', 'Hybrid'
+
+    title = models.CharField(max_length=140)
+    company = models.CharField(max_length=140)
+    location = models.CharField(max_length=140, blank=True)
+    mode = models.CharField(max_length=8, choices=Mode.choices)
+    eligibility = models.CharField(max_length=300)
+    deadline = models.DateField()
+    apply_url = models.URLField(max_length=1000)
+    is_open = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('deadline', 'pk')
+
+    def clean(self):
+        super().clean()
+        if self.apply_url and not self.apply_url.lower().startswith('https://'):
+            raise ValidationError({'apply_url': 'Enter an HTTPS application link.'})
+
+    @property
+    def source(self):
+        from urllib.parse import urlsplit
+
+        host = urlsplit(self.apply_url).hostname or ''
+        if host == 'linkedin.com' or host.endswith('.linkedin.com'):
+            return 'LinkedIn'
+        if host == 'indeed.com' or host.endswith('.indeed.com'):
+            return 'Indeed'
+        return 'Employer site'
+
+
+class InternshipBookmark(models.Model):
+    class Status(models.TextChoices):
+        SAVED = 'saved', 'Saved'
+        APPLIED = 'applied', 'Applied'
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    internship = models.ForeignKey(InternshipPost, on_delete=models.CASCADE, related_name='bookmarks')
+    status = models.CharField(max_length=7, choices=Status.choices, default=Status.SAVED)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('student', 'internship'), name='one_internship_bookmark'),
+        ]
+
+
+class ExamSession(models.Model):
+    subject_code = models.CharField(max_length=32)
+    subject = models.CharField(max_length=140)
+    date = models.DateField()
+    reports_at = models.TimeField('Reporting time (IST)')
+    starts_at = models.TimeField('Exam start (IST)')
+    instructions = models.TextField(max_length=1000, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ('date', 'starts_at', 'pk')
+        permissions = [('manage_exam_seating', 'Can manage exam seating plans')]
+        constraints = [
+            models.CheckConstraint(check=models.Q(reports_at__lte=models.F('starts_at')), name='exam_report_before_start'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.reports_at and self.starts_at and self.reports_at > self.starts_at:
+            raise ValidationError({'reports_at': 'Reporting time must be at or before the exam start.'})
+
+
+class ExamSeat(models.Model):
+    exam = models.ForeignKey(ExamSession, on_delete=models.CASCADE, related_name='seats')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='exam_seats')
+    room = models.CharField(max_length=140)
+    seat = models.CharField(max_length=30)
+    room_changed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=('exam', 'student'), name='one_exam_seat_per_student'),
+            models.UniqueConstraint(fields=('exam', 'room', 'seat'), name='one_student_per_exam_seat'),
+        ]
+
+
+class CampusResource(models.Model):
+    name = models.CharField(max_length=120, unique=True)
+    location = models.CharField(max_length=140)
+    description = models.CharField(max_length=300, blank=True)
+
+    class Meta:
+        ordering = ('name',)
+
+    def __str__(self):
+        return self.name
+
+
+class ResourceSlot(models.Model):
+    resource = models.ForeignKey(CampusResource, on_delete=models.CASCADE, related_name='slots')
+    date = models.DateField()
+    starts_at = models.TimeField('Start time (IST)')
+    ends_at = models.TimeField('End time (IST)')
+    blocked = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ('date', 'starts_at', 'pk')
+        indexes = [models.Index(fields=('resource', 'date'), name='resource_slot_resource_date')]
+        constraints = [
+            models.CheckConstraint(check=models.Q(ends_at__gt=models.F('starts_at')), name='resource_slot_time_order'),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.starts_at and self.ends_at and self.starts_at >= self.ends_at:
+            raise ValidationError({'ends_at': 'The end time must be after the start time.'})
+
+
+class ResourceBooking(models.Model):
+    slot = models.ForeignKey(ResourceSlot, on_delete=models.CASCADE, related_name='bookings')
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='resource_bookings')
+    booked_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=('slot',), condition=models.Q(cancelled_at__isnull=True), name='one_active_resource_booking',
+            ),
+        ]
+
+
+class DocumentRequest(models.Model):
+    class Kind(models.TextChoices):
+        CLASS_10 = 'class_10', 'Class 10 certificate or marks card copy'
+        CLASS_12 = 'class_12', 'Class 12 certificate or marks card copy'
+        BONAFIDE = 'bonafide', 'Bonafide certificate'
+        STUDY = 'study', 'Study certificate'
+        FEE = 'fee', 'College fee statement'
+        PERMISSION = 'permission', 'College permission letter'
+        LOAN = 'loan', 'Education loan bonafide letter'
+        HOSTEL_RESIDENCE = 'hostel_residence', 'Hostel residence certificate'
+        HOSTEL_FEE = 'hostel_fee', 'Hostel fee receipt or statement'
+        HOSTEL_ROOM = 'hostel_room', 'Hostel room allotment letter copy'
+
+    class Status(models.TextChoices):
+        SUBMITTED = 'submitted', 'Submitted'
+        ASSIGNED = 'assigned', 'Assigned'
+        PROCESSING = 'processing', 'In progress'
+        NEEDS_INFO = 'needs_info', 'Needs information'
+        READY = 'ready', 'Ready'
+        DECLINED = 'declined', 'Declined'
+
+    student = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='document_requests')
+    assignee = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name='assigned_documents',
+    )
+    kind = models.CharField(max_length=20, choices=Kind.choices)
+    purpose = models.CharField(max_length=240)
+    details = models.TextField(max_length=1500, blank=True)
+    institution = models.CharField('bank or institution', max_length=160, blank=True)
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.SUBMITTED)
+    delivery_note = models.TextField(max_length=1000, blank=True)
+    filename = models.CharField(max_length=255, blank=True)
+    file_data = models.BinaryField(default=bytes, blank=True)
+    history = models.JSONField(default=list, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('-created_at', '-pk')
+
+
+class StudyResource(models.Model):
+    department = models.CharField(max_length=96, choices=DEPARTMENT_CHOICES)
+    semester = models.CharField(max_length=2, choices=SEMESTER_CHOICES)
+    subject = models.CharField(max_length=120)
+    title = models.CharField(max_length=180)
+    url = models.URLField(max_length=1000, blank=True)
+    filename = models.CharField(max_length=255, blank=True)
+    file_data = models.BinaryField(blank=True, default=bytes)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ('subject', '-created_at')
+        indexes = [models.Index(fields=('department', 'semester'), name='study_resource_department_sem')]
 
 
 class Assessment(models.Model):

@@ -1,0 +1,51 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Resource Booking | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Resource Booking</h1><p>Reserve a campus space. All times are in IST.</p></div>
+        <a class="secondary-btn" href="{% url 'dashboard' %}">Back to dashboard</a>
+    </header>
+    <section aria-labelledby="my-bookings">
+        <h2 id="my-bookings">My bookings</h2>
+        <div class="staff-workspace-grid">
+        {% for booking in reservations %}
+        <article class="future-panel staff-workspace-card">
+            <h3>{{ booking.slot.resource.name }}</h3>
+            <p>{{ booking.slot.resource.location }} · {{ booking.slot.date|date:"D, j M Y" }} · {{ booking.slot.starts_at|time:"g:i A" }}–{{ booking.slot.ends_at|time:"g:i A" }}</p>
+            <form method="post" action="{% url 'student_resource_slot' booking.slot_id %}">
+                {% csrf_token %}<button class="secondary-btn" name="action" value="cancel">Cancel booking</button>
+            </form>
+        </article>
+        {% empty %}
+        <article class="future-panel"><p>You have no upcoming bookings.</p></article>
+        {% endfor %}
+        </div>
+    </section>
+    <section aria-labelledby="booking-slots">
+        <h2 id="booking-slots">Upcoming slots</h2>
+        <div class="staff-workspace-grid">
+        {% for slot, conflicts in slots %}
+        <article class="future-panel staff-workspace-card">
+            <h3>{{ slot.resource.name }}</h3>
+            <p>{{ slot.resource.location }} · {{ slot.date|date:"D, j M Y" }} · {{ slot.starts_at|time:"g:i A" }}–{{ slot.ends_at|time:"g:i A" }}</p>
+            {% if slot.resource.description %}<p>{{ slot.resource.description }}</p>{% endif %}
+            {% if slot.occupied %}
+            <p><strong>Booked</strong></p>
+            {% else %}
+                {% if conflicts %}
+                <p><strong>Timetable clash</strong></p>
+                <ul>{% for conflict in conflicts %}<li>{{ conflict.subject }} · {{ conflict.start|time:"g:i A" }}–{{ conflict.end|time:"g:i A" }}</li>{% endfor %}</ul>
+                {% endif %}
+                <form method="post" action="{% url 'student_resource_slot' slot.pk %}">
+                    {% csrf_token %}<button class="primary-btn" name="action" value="book">Book slot</button>
+                </form>
+            {% endif %}
+        </article>
+        {% empty %}
+        <article class="future-panel"><p>No slots have been published.</p></article>
+        {% endfor %}
+        </div>
+    </section>
+</section>
+{% endblock %}

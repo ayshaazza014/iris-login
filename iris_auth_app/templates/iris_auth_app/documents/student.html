@@ -1,0 +1,33 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Document Services | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>Document Services</h1>
+            <p>Request college or hostel documents and track them here.</p>
+        </div>
+        <a href="{% url 'dashboard' %}" class="secondary-btn">Back to dashboard</a>
+    </header>
+    <div class="portal-split">
+    <article class="future-panel">
+        <h2>New request</h2>
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+            <div class="input-group">
+                {{ field.label_tag }}{{ field }}{{ field.errors }}
+                {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+            </div>
+            {% endfor %}
+            <div><button type="submit" class="primary-btn">Submit request</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>My requests</h2>
+        {% include 'iris_auth_app/documents/list.html' %}
+    </article>
+    </div>
+</section>
+{% endblock %}

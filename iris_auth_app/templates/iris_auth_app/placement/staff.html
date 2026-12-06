@@ -1,0 +1,34 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Manage Placement Training | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Manage Placement Training</h1></div>
+        <a class="secondary-btn" href="{% url 'staff_dashboard' %}">Staff dashboard</a>
+    </header>
+    <article class="future-panel">
+        <h2>Weekly aptitude quizzes</h2>
+        <a class="primary-btn" href="{% url 'placement_new_quiz' %}">Create quiz</a>
+        <ul>
+        {% for quiz in quizzes %}
+            <li>{{ quiz.title }} · {% if quiz.published_week %}
+                <a href="{% url 'placement_quiz_summary' quiz.pk %}">Published · View summary</a>
+                {% else %}<a href="{% url 'placement_edit_quiz' quiz.pk %}">Edit draft</a>{% endif %}</li>
+        {% empty %}
+            <li>No quizzes yet.</li>
+        {% endfor %}
+        </ul>
+    </article>
+    <article class="future-panel">
+        <h2>Internship posts</h2>
+        <a class="primary-btn" href="{% url 'placement_new_internship' %}">Add internship</a>
+        <ul>
+        {% for post in internships %}
+            <li>{{ post.title }} · {{ post.company }} · <a href="{% url 'placement_edit_internship' post.pk %}">Edit post</a></li>
+        {% empty %}
+            <li>No internship posts yet.</li>
+        {% endfor %}
+        </ul>
+    </article>
+</section>
+{% endblock %}

@@ -1,0 +1,40 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}On Duty | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>On Duty</h1>
+            <p>Request permission for one subject or all periods across one or more days.</p>
+        </div>
+        <a href="{% url 'student_attendance' %}" class="secondary-btn">Back to attendance</a>
+    </header>
+    <div class="portal-split">
+    <article class="future-panel">
+        <h2>Apply for On Duty</h2>
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+            <div class="input-group">
+                {{ field.label_tag }}{{ field }}
+                {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+                {{ field.errors }}
+            </div>
+            {% endfor %}
+            <p>Upload a PNG or JPEG under 8 MB. Only you and authorized reviewers can open it.</p>
+            <div><button class="primary-btn" type="submit">Send to mentor</button></div>
+        </form>
+    </article>
+    <article class="future-panel">
+        <h2>My requests</h2>
+        {% for application in applications %}
+        <p><strong>{{ application.scope_label }}</strong> · {% include 'iris_auth_app/includes/on_duty_dates.html' %} · {{ application.get_status_display }}
+            · <a href="{% url 'on_duty_photo' application.pk %}">Permission photo</a></p>
+        {% empty %}
+        <p>You have no On Duty requests.</p>
+        {% endfor %}
+    </article>
+    </div>
+</section>
+{% endblock %}

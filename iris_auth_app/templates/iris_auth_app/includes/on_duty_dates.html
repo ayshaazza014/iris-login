@@ -1,0 +1,1 @@
+{{ application.date|date:"j M Y" }}{% if application.end_date and application.end_date != application.date %} – {{ application.end_date|date:"j M Y" }}{% endif %}

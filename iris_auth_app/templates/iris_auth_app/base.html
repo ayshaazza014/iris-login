@@ -4,62 +4,88 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f2e7d8">
     <title>{% block title %}SmartCampus{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'css/palette.css' %}">
     <link rel="stylesheet" href="{% static 'iris_auth_app/style.css' %}">
     <link rel="stylesheet" href="{% static 'css/theme.css' %}">
+    <link rel="stylesheet" href="{% static 'css/portal.css' %}">
+    <script src="{% static 'iris_auth_app/portal.js' %}" defer></script>
 </head>
 <body>
-    <div class="site-shell">
-        <header class="topbar">
-            <a href="{% url 'home' %}" class="brand" aria-label="SmartCampus home">
-                <span class="brand-mark" aria-hidden="true">SC</span>
-                <span class="brand-copy">
-                    <strong>SmartCampus</strong>
-                    <small>Your Campus. Your Identity. Your Access.</small>
-                </span>
-            </a>
-            <nav class="nav" aria-label="Main navigation">
-                {% if user.is_authenticated and not user.is_staff %}
-                    <a href="{% url 'dashboard' %}" class="nav-portal" {% if request.resolver_match.url_name == 'dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-                    <a href="{% url 'student_attendance' %}" class="nav-portal" {% if request.resolver_match.url_name == 'student_attendance' %}aria-current="page"{% endif %}>Attendance</a>
-                    <a href="{% url 'student_fees' %}" class="nav-portal" {% if request.resolver_match.url_name == 'student_fees' %}aria-current="page"{% endif %}>Fees</a>
-                    <a href="{% url 'student_timetable' %}" class="nav-portal" {% if request.resolver_match.url_name == 'student_timetable' %}aria-current="page"{% endif %}>Timetable</a>
-                    <a href="{% url 'student_internal_marks' %}" class="nav-portal" {% if request.resolver_match.url_name == 'student_internal_marks' %}aria-current="page"{% endif %}>Internal Marks</a>
-                    <a href="{% url 'student_study_materials' %}" class="nav-portal" {% if request.resolver_match.url_name == 'student_study_materials' %}aria-current="page"{% endif %}>Study Materials</a>
-                {% else %}
-                    <a href="{% url 'home' %}" {% if request.resolver_match.url_name == 'home' %}aria-current="page"{% endif %}>Home</a>
-                    <a href="{% url 'register' %}" {% if request.resolver_match.url_name == 'register' %}aria-current="page"{% endif %}>Register</a>
-                    <a href="{% url 'login' %}" {% if request.resolver_match.url_name == 'login' %}aria-current="page"{% endif %}>Student Login</a>
-                    <a href="{% url 'staff_login' %}" {% if request.resolver_match.url_name == 'staff_login' %}aria-current="page"{% endif %}>Staff Login</a>
+    <a class="skip-link" href="#main-content">Skip to content</a>
+    <div class="site-shell {% if user.is_authenticated %}portal-shell{% else %}public-shell{% endif %}">
+        {% if user.is_authenticated %}
+        <aside class="portal-sidebar">
+            {% include 'iris_auth_app/includes/portal_brand.html' %}
+            {% include 'iris_auth_app/includes/portal_navigation.html' %}
+        </aside>
+        {% endif %}
+        <div class="portal-workspace">
+            {% if user.is_authenticated %}
+            <header class="portal-topbar">
+                <div class="portal-topbar-start">
+                    <details class="portal-mobile-menu" data-portal-popover>
+                        <summary class="portal-icon-button" aria-label="Campus menu">{% include 'iris_auth_app/includes/portal_icon.html' with icon='menu' only %}</summary>
+                        <div class="portal-popover mobile-nav-panel">
+                            {% include 'iris_auth_app/includes/portal_navigation.html' %}
+                        </div>
+                    </details>
+                    <span class="workspace-label">{% if user.is_staff %}Staff portal{% else %}Student portal{% endif %}</span>
+                </div>
+                <div class="portal-topbar-actions">
+                    {% block portal_notifications %}{% endblock %}
+                    <details class="portal-account" data-portal-popover>
+                        <summary aria-label="Account menu">
+                            <span class="portal-avatar" aria-hidden="true">{{ user.display_name|default:user.username|first|upper }}</span>
+                            <span class="portal-account-name">{{ user.display_name|default:user.username }}</span>
+                            {% include 'iris_auth_app/includes/portal_icon.html' with icon='chevron' only %}
+                        </summary>
+                        <div class="portal-popover account-panel">
+                            <strong>{{ user.display_name|default:user.username }}</strong>
+                            <small>{% if user.is_staff %}Staff workspace{% else %}Student workspace{% endif %}</small>
+                            <form method="post" action="{% url 'logout' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="secondary-btn">{% include 'iris_auth_app/includes/portal_icon.html' with icon='logout' only %} Log out</button>
+                            </form>
+                        </div>
+                    </details>
+                </div>
+            </header>
+            {% else %}
+            <header class="topbar">
+                {% include 'iris_auth_app/includes/portal_brand.html' %}
+                <nav class="nav" aria-label="Main navigation">
+                    {% with route=request.resolver_match.url_name %}
+                    {% if route == 'staff_login' %}
+                    <a href="{% url 'staff_login' %}" aria-current="page">Staff Login</a>
+                    <a href="{% url 'staff_register' %}">Administrator Enrollment</a>
+                    {% else %}
+                    <a href="{% url 'home' %}" {% if route == 'home' %}aria-current="page"{% endif %}>Home</a>
+                    <a href="{% url 'register' %}" {% if route == 'register' %}aria-current="page"{% endif %}>Register</a>
+                    <a href="{% url 'login' %}" {% if route == 'login' %}aria-current="page"{% endif %}>Student Login</a>
+                    <a href="{% url 'staff_login' %}">Staff Login</a>
                     <a href="{% url 'admin:index' %}">Admin</a>
-                    {% if user.is_authenticated and user.is_staff %}
-                        <a href="{% url 'staff_dashboard' %}" class="nav-dashboard" {% if request.resolver_match.url_name == 'staff_dashboard' %}aria-current="page"{% endif %}>Dashboard</a>
-                        <a href="{% url 'staff_reenroll' %}" {% if request.resolver_match.url_name == 'staff_reenroll' %}aria-current="page"{% endif %}>Re-enroll iris</a>
-                        {% if user.is_superuser %}
-                            <a href="{% url 'staff_register' %}" {% if request.resolver_match.url_name == 'staff_register' %}aria-current="page"{% endif %}>Create staff account</a>
-                        {% endif %}
                     {% endif %}
-                {% endif %}
-            </nav>
-        </header>
-
-        <main id="main-content" class="content-shell">
-            {% block messages %}
-            {% if messages %}
-                {% for message in messages %}
-                    <div class="message-box {% if message.tags %}{{ message.tags }}{% endif %}" {% if message.tags == 'error' or 'error' in message.tags %}role="alert"{% else %}role="status"{% endif %}>{{ message }}</div>
-                {% endfor %}
+                    {% endwith %}
+                </nav>
+            </header>
             {% endif %}
-            {% endblock messages %}
-
-            {% block content %}{% endblock %}
-        </main>
-
-        <footer class="site-footer">
-            <a href="{% url 'home' %}" class="footer-brand">SmartCampus</a>
-            <span>Secure Campus Access</span>
-            <small>Academic project prototype. Not affiliated with a real institution.</small>
-        </footer>
+            <main id="main-content" class="content-shell" tabindex="-1">
+                {% block messages %}
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="message-box {% if message.tags %}{{ message.tags }}{% endif %}" {% if message.tags == 'error' or 'error' in message.tags %}role="alert"{% else %}role="status"{% endif %}>{{ message }}</div>
+                    {% endfor %}
+                {% endif %}
+                {% endblock messages %}
+                {% block content %}{% endblock %}
+            </main>
+            <footer class="site-footer">
+                <a href="{% url 'home' %}" class="footer-brand">SmartCampus</a>
+                <small>Academic project prototype. Not affiliated with a real institution.</small>
+            </footer>
+        </div>
     </div>
 </body>
 </html>

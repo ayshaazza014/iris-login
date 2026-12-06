@@ -8,30 +8,44 @@
             <h1>Study Materials</h1>
             <p>{{ academic_context.department_label }} | {{ academic_context.semester_label }} | {{ academic_context.section_label }} subject materials.</p>
         </div>
-        <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
+        <div class="cta-row">
+            <a href="#staff-materials-heading" class="secondary-btn">Materials from staff</a>
+            <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
+        </div>
     </header>
     <article class="future-panel">
+        <h2>VTU study resources</h2>
+        <p>Open notes and model papers on VTU Verse, or check your scheme and syllabus on the university website.</p>
+        <div class="cta-row">
+            <a href="https://vtuverse.com/vtu-notes/" class="secondary-btn" target="_blank" rel="noopener noreferrer">Browse notes</a>
+            <a href="https://vtuverse.com/vtu-model-question-papers/" class="secondary-btn" target="_blank" rel="noopener noreferrer">Browse model question papers</a>
+            <a href="https://vtu.ac.in/en/b-e-scheme-syllabus/" class="secondary-btn" target="_blank" rel="noopener noreferrer">View official VTU syllabus</a>
+        </div>
+    </article>
+    <article class="future-panel">
+        <h2>{{ academic_context.department_label }} Semester {{ academic_context.semester }} notes</h2>
+        <p>Open a subject’s notes page or look up the subject in the VTU Verse directory.</p>
         {% if material_groups %}
-        <div style="overflow-x:auto;">
+            <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Subject materials">
             <table style="width:100%; border-collapse: collapse;">
                 <thead>
                     <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
                         <th style="padding:10px;">Subject</th>
-                        <th style="padding:10px;">Material</th>
-                        <th style="padding:10px;">Category</th>
-                        <th style="padding:10px;">Format</th>
+                        <th style="padding:10px;">Notes</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for group in material_groups %}
-                    {% for item in group.items %}
                     <tr style="border-bottom:1px solid var(--campus-border);">
-                        <td style="padding:10px; font-weight:600;">{% if forloop.first %}{{ group.subject }}{% endif %}</td>
-                        <td style="padding:10px;">{{ item.title }}</td>
-                        <td style="padding:10px;">{{ item.category }}</td>
-                        <td style="padding:10px;">{{ item.format }}</td>
+                        <th scope="row" style="padding:10px; text-align:left; font-weight:600;">{{ group.subject }}</th>
+                        <td style="padding:10px;">
+                            {% if group.notes %}
+                                <a href="{{ group.notes.1 }}">{{ group.notes.0 }}</a>
+                            {% else %}
+                                <a href="https://vtuverse.com/vtu-notes/" aria-label="Find {{ group.subject }} in the VTU Verse notes directory">Find notes on VTU Verse</a>
+                            {% endif %}
+                        </td>
                     </tr>
-                    {% endfor %}
                     {% endfor %}
                 </tbody>
             </table>
@@ -39,6 +53,21 @@
         {% else %}
         <p>No study materials available yet.</p>
         {% endif %}
+    </article>
+    <article class="future-panel" aria-labelledby="staff-materials-heading">
+        <h2 id="staff-materials-heading">Materials from staff</h2>
+        {% for resource in staff_resources %}
+        <section>
+            <h3>{{ resource.title }}</h3>
+            <p>{{ resource.subject }}</p>
+            <div class="cta-row">
+                {% if resource.url %}<a href="{{ resource.url }}" class="secondary-btn" target="_blank" rel="noopener noreferrer">Open link</a>{% endif %}
+                {% if resource.filename %}<a href="{% url 'download_study_material' resource.pk %}" class="secondary-btn">Download {{ resource.filename }}</a>{% endif %}
+            </div>
+        </section>
+        {% empty %}
+        <p>Staff haven’t posted materials for your department and semester yet.</p>
+        {% endfor %}
     </article>
 </section>
 {% endblock %}

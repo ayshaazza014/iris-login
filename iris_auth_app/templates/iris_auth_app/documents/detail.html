@@ -1,0 +1,52 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Document request #{{ item.pk }} | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div>
+            <h1>{{ item.get_kind_display }}</h1>
+            <p>Request #{{ item.pk }} · <span class="staff-request-status">{{ item.get_status_display }}</span></p>
+        </div>
+        {% if user.is_staff %}
+        <a href="{% url 'office_documents' %}" class="secondary-btn">Back to office queue</a>
+        {% else %}
+        <a href="{% url 'student_documents' %}" class="secondary-btn">Back to my requests</a>
+        {% endif %}
+    </header>
+    <article class="future-panel">
+        <h2>Request details</h2>
+        <dl>
+            <dt>Student</dt><dd>{{ item.student.display_name }}{% if item.student.student_id %} · {{ item.student.student_id }}{% endif %} · {{ item.student.get_department_display }} · {{ item.student.get_semester_display }}</dd>
+            <dt>Purpose</dt><dd>{{ item.purpose }}</dd>
+            {% if item.institution %}<dt>Bank or institution</dt><dd>{{ item.institution }}</dd>{% endif %}
+            {% if item.details %}<dt>Additional details</dt><dd>{{ item.details|linebreaksbr }}</dd>{% endif %}
+            <dt>Assigned to</dt><dd>{% if item.assignee %}{{ item.assignee.display_name }}{% else %}Awaiting assignment{% endif %}</dd>
+        </dl>
+        {% if item.status == 'ready' %}
+            {% if item.delivery_note %}<p>{{ item.delivery_note|linebreaksbr }}</p>{% endif %}
+            {% if item.filename %}<a class="primary-btn" href="{% url 'document_download' item.pk %}">Download issued PDF</a>{% endif %}
+        {% endif %}
+    </article>
+    {% if form %}
+    <article class="future-panel">
+        <h2>{% if user.is_superuser %}Assign to office staff{% elif user.is_staff %}Update request{% else %}Provide the requested information{% endif %}</h2>
+        <form method="post" enctype="multipart/form-data" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+            <div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+            {% endfor %}
+            <div><button type="submit" class="primary-btn">{% if user.is_superuser %}Save assignment{% elif user.is_staff %}Save update{% else %}Send reply{% endif %}</button></div>
+        </form>
+    </article>
+    {% endif %}
+    <article class="future-panel">
+        <h2>Status history</h2>
+        <ol>
+        {% for event in item.history reversed %}
+            <li><strong>{{ event.status }}</strong> · {{ event.at|slice:':10' }}{% if event.note %}<br>{{ event.note|linebreaksbr }}{% endif %}</li>
+        {% endfor %}
+        </ol>
+    </article>
+</section>
+{% endblock %}

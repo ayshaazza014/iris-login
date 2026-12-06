@@ -1,0 +1,19 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Quiz summary | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>{{ quiz.title }}</h1></div>
+        <a class="secondary-btn" href="{% url 'placement_staff' %}">Back to placement management</a>
+    </header>
+    <article class="future-panel">
+        <h2>Participation</h2>
+        <p>{{ started }} started · {{ finished }} finished or timed out</p>
+        {% if average is not None %}<p>Average score {{ average|floatformat:1 }}%</p>{% endif %}
+        <h2>Most-missed questions</h2>
+        <ol>{% for question, missed in missed_questions %}
+            <li>{{ question.prompt }} · {{ question.topic }} · Missed by {{ missed }}</li>
+        {% empty %}<li>No missed answers in finished attempts.</li>{% endfor %}</ol>
+    </article>
+</section>
+{% endblock %}

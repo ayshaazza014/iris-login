@@ -31,6 +31,7 @@ load_env_file(BASE_DIR / '.env')
 # See https://docs.djangoproject.com/en/5.0/howto/deployment/checklist/
 
 _is_testing = 'test' in sys.argv or 'pytest' in sys.modules or os.environ.get('PYTEST_CURRENT_TEST') is not None
+ON_VERCEL = os.environ.get('VERCEL') == '1'
 DEBUG = os.environ.get('DJANGO_DEBUG', 'true' if _is_testing else 'false').lower() == 'true'
 SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY')
 if not SECRET_KEY:
@@ -46,6 +47,15 @@ if allowed_hosts_env:
     ALLOWED_HOSTS = [h.strip() for h in allowed_hosts_env.split(',') if h.strip()]
 else:
     ALLOWED_HOSTS = ['localhost', '127.0.0.1', '[::1]', 'testserver']
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip() for origin in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',') if origin.strip()
+]
+if ON_VERCEL:
+    for host in (os.environ.get('VERCEL_URL'), os.environ.get('VERCEL_PROJECT_PRODUCTION_URL')):
+        if host:
+            ALLOWED_HOSTS.append(host)
+            CSRF_TRUSTED_ORIGINS.append(f'https://{host}')
 
 SESSION_COOKIE_HTTPONLY = True
 SESSION_COOKIE_SAMESITE = 'Lax'
@@ -63,7 +73,7 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = int(os.environ.get('DJANGO_SECURE_HSTS_SECONDS', '31536000'))
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
-    if os.environ.get('DJANGO_SECURE_PROXY_SSL_HEADER', 'false').lower() == 'true':
+    if ON_VERCEL or os.environ.get('DJANGO_SECURE_PROXY_SSL_HEADER', 'false').lower() == 'true':
         SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 
 IRIS_TRUST_PROXY_HEADERS = os.environ.get('IRIS_TRUST_PROXY_HEADERS', 'false').lower() in ('true', '1')
@@ -127,6 +137,16 @@ DATABASES = {
         'NAME': BASE_DIR / 'db.sqlite3',
     }
 }
+database_url = os.environ.get('DATABASE_URL')
+if database_url:
+    import dj_database_url
+
+    DATABASES['default'] = dj_database_url.parse(database_url, conn_max_age=0)
+    if DATABASES['default']['ENGINE'] != 'django.db.backends.postgresql':
+        raise ImproperlyConfigured('DATABASE_URL must be a PostgreSQL connection URL.')
+    DATABASES['default']['DISABLE_SERVER_SIDE_CURSORS'] = True
+elif ON_VERCEL:
+    raise ImproperlyConfigured('Connect a PostgreSQL database and set DATABASE_URL before deploying.')
 
 
 # Password validation
@@ -164,8 +184,13 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/5.0/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.0/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+PLACEMENT_INDEED_PARTNER_ID = os.environ.get('PLACEMENT_INDEED_PARTNER_ID', '')
+PLACEMENT_INDEED_PLACEMENT_ID = os.environ.get('PLACEMENT_INDEED_PLACEMENT_ID', '')
+PLACEMENT_JOOBLE_API_KEY = os.environ.get('PLACEMENT_JOOBLE_API_KEY', os.environ.get('JOOBLE_API_KEY', ''))

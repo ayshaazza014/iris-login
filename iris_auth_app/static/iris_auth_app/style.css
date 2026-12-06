@@ -3,23 +3,23 @@
 }
 
 :root {
-  --bg: #f4f8ff;
-  --panel: #ffffff;
-  --primary: #143d8c;
-  --primary-soft: #eaf1ff;
-  --accent: #1f65d6;
-  --text: #172033;
-  --muted: #5a6780;
-  --success: #136c46;
-  --danger: #a82828;
-  --border: #dfe8f5;
-  --shadow: 0 18px 40px rgba(20, 61, 140, 0.12);
+  --bg: var(--campus-bg);
+  --panel: var(--campus-card);
+  --primary: var(--campus-primary);
+  --primary-soft: var(--campus-secondary);
+  --accent: var(--campus-accent);
+  --text: var(--campus-text);
+  --muted: var(--campus-muted);
+  --success: var(--campus-success);
+  --danger: var(--campus-error);
+  --border: var(--campus-border);
+  --shadow: 0 18px 40px color-mix(in srgb, var(--theme-shadow) 12%, transparent);
 }
 
 body {
   margin: 0;
   font-family: Arial, Helvetica, sans-serif;
-  background: linear-gradient(180deg, #eef5ff 0%, #f8fbff 100%);
+  background: linear-gradient(180deg, var(--campus-bg) 0%, var(--campus-bg) 100%);
   color: var(--text);
 }
 
@@ -48,10 +48,10 @@ a {
   justify-content: space-between;
   align-items: center;
   padding: 18px 22px;
-  background: rgba(255, 255, 255, 0.8);
+  background: color-mix(in srgb, var(--theme-on-dark) 80%, transparent);
   border: 1px solid var(--border);
   border-radius: 18px;
-  box-shadow: 0 8px 18px rgba(18, 33, 60, 0.04);
+  box-shadow: 0 8px 18px color-mix(in srgb, var(--theme-shadow) 4%, transparent);
   backdrop-filter: blur(10px);
 }
 
@@ -79,7 +79,7 @@ a {
 
 .nav .primary-btn {
   background: var(--primary);
-  color: white;
+  color: var(--theme-on-accent);
   padding: 11px 18px;
   border-radius: 999px;
 }
@@ -147,12 +147,12 @@ h1, h2, h3 {
 
 .primary-btn {
   background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
-  color: #fff;
-  box-shadow: 0 12px 22px rgba(42, 122, 247, 0.29);
+  color: var(--theme-on-accent);
+  box-shadow: 0 12px 22px color-mix(in srgb, var(--campus-accent) 29%, transparent);
 }
 
 .secondary-btn {
-  background: #fff;
+  background: var(--campus-card);
   border: 1px solid var(--border);
   color: var(--text);
 }
@@ -276,7 +276,7 @@ input[type="text"], input[type="password"], input[type="email"], input[type="fil
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
-  background: white;
+  background: var(--campus-card);
   color: var(--text);
 }
 
@@ -286,7 +286,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 12px;
   padding: 12px 14px;
-  background: white;
+  background: var(--campus-card);
   color: var(--text);
   font: inherit;
 }
@@ -296,7 +296,7 @@ input[type="file"] {
 }
 
 input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible {
-  outline: 3px solid rgba(42, 122, 247, 0.35);
+  outline: 3px solid color-mix(in srgb, var(--campus-accent) 35%, transparent);
   outline-offset: 2px;
 }
 
@@ -315,33 +315,33 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 }
 
 .message-box.error {
-  background: #ffe7e7;
+  background: var(--theme-error-soft);
   color: var(--danger);
-  border: 1px solid #f2c3c3;
+  border: 1px solid var(--theme-error-line);
 }
 
 .message-box.success {
-  background: #eafaf3;
+  background: var(--theme-success-soft);
   color: var(--success);
-  border: 1px solid #bfebd4;
+  border: 1px solid var(--theme-success-line);
 }
 
 .message-box.info {
-  background: #eaf1ff;
+  background: var(--campus-secondary);
   color: var(--primary);
-  border: 1px solid #c2d6ff;
+  border: 1px solid var(--theme-info-line);
 }
 
 .message-box.warning {
-  background: #fff8e6;
-  color: #8c5800;
-  border: 1px solid #ffe199;
+  background: var(--theme-warning-soft);
+  color: var(--campus-warning);
+  border: 1px solid var(--theme-warning-line);
 }
 
 .camera-panel {
   position: relative;
-  background: #0f1330;
-  border: 1px solid rgba(255,255,255,0.08);
+  background: var(--portal-night);
+  border: 1px solid color-mix(in srgb, var(--theme-on-dark) 8%, transparent);
   border-radius: 18px;
   min-height: 260px;
   display: flex;
@@ -353,8 +353,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 }
 
 .camera-panel.scanning {
-  border-color: rgba(0, 242, 254, 0.45);
-  box-shadow: 0 0 24px rgba(0, 242, 254, 0.22);
+  border-color: color-mix(in srgb, var(--theme-scanner-signal) 45%, transparent);
+  box-shadow: 0 0 24px color-mix(in srgb, var(--theme-scanner-signal) 22%, transparent);
 }
 
 .scanner-overlay {
@@ -378,18 +378,18 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
   max-width: 360px;
   height: 55%;
   max-height: 170px;
-  border: 2px dashed rgba(0, 242, 254, 0.75);
+  border: 2px dashed color-mix(in srgb, var(--theme-scanner-signal) 75%, transparent);
   border-radius: 20px;
-  box-shadow: 0 0 18px rgba(0, 242, 254, 0.25);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--theme-scanner-signal) 25%, transparent);
   position: relative;
   overflow: hidden;
   transition: all 0.3s ease;
 }
 
 .camera-panel.matched .scanner-reticle {
-  border: 3px solid #10b981;
-  box-shadow: 0 0 28px rgba(16, 185, 129, 0.6);
-  background: rgba(16, 185, 129, 0.12);
+  border: 3px solid var(--theme-scanner-confirm);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--theme-scanner-confirm) 60%, transparent);
+  background: color-mix(in srgb, var(--theme-scanner-confirm) 12%, transparent);
 }
 
 .scanner-reticle::before {
@@ -398,8 +398,8 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
   left: 0;
   right: 0;
   height: 3px;
-  background: linear-gradient(90deg, transparent, #00f2fe, #4facfe, transparent);
-  box-shadow: 0 0 10px #00f2fe;
+  background: linear-gradient(90deg, transparent, var(--theme-scanner-signal), var(--theme-scanner-signal), transparent);
+  box-shadow: 0 0 10px var(--theme-scanner-signal);
   animation: scanSweep 2s ease-in-out infinite;
 }
 
@@ -416,21 +416,21 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 .scanner-badge {
   font-size: 0.85rem;
   font-weight: 700;
-  background: rgba(15, 19, 48, 0.88);
-  color: #00f2fe;
+  background: color-mix(in srgb, var(--portal-night) 88%, transparent);
+  color: var(--theme-scanner-signal);
   padding: 6px 16px;
   border-radius: 999px;
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(0, 242, 254, 0.4);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  border: 1px solid color-mix(in srgb, var(--theme-scanner-signal) 40%, transparent);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--theme-shadow) 40%, transparent);
   transition: all 0.2s ease;
 }
 
 .camera-panel.matched .scanner-badge {
-  background: #10b981;
-  color: #ffffff;
-  border-color: #10b981;
-  box-shadow: 0 4px 16px rgba(16, 185, 129, 0.4);
+  background: var(--theme-scanner-confirm);
+  color: var(--theme-on-accent);
+  border-color: var(--theme-scanner-confirm);
+  box-shadow: 0 4px 16px color-mix(in srgb, var(--theme-scanner-confirm) 40%, transparent);
 }
 
 .camera-panel video {
@@ -448,7 +448,7 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 }
 
 .camera-panel .placeholder {
-  color: rgba(255,255,255,0.75);
+  color: color-mix(in srgb, var(--theme-on-dark) 75%, transparent);
   text-align: center;
   padding: 24px;
 }
@@ -472,9 +472,9 @@ input:focus-visible, select:focus-visible, button:focus-visible, a:focus-visible
 }
 
 .status-pill {
-  background: #eafaf3;
+  background: var(--theme-success-soft);
   color: var(--success);
-  border: 1px solid #bfebd4;
+  border: 1px solid var(--theme-success-line);
   border-radius: 999px;
   padding: 8px 12px;
   font-weight: 700;

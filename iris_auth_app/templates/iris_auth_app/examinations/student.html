@@ -1,0 +1,33 @@
+{% extends 'iris_auth_app/base.html' %}
+{% load tz %}
+{% block title %}Examinations | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Examinations</h1><p>Find your assigned room, seat, and reporting time. All times are in IST.</p></div>
+        <a class="secondary-btn" href="{% url 'dashboard' %}">Back to dashboard</a>
+    </header>
+    <div class="staff-workspace-grid">
+    {% for allocation in upcoming %}
+        {% with exam=allocation.exam %}
+        <article class="future-panel staff-workspace-card" id="exam-{{ exam.pk }}">
+            <h2>{{ exam.subject }}</h2>
+            <p>{{ exam.subject_code }} · {{ exam.date|date:"l, j M Y" }}</p>
+            {% if allocation.room_changed_at %}
+            <p><strong>Room changed</strong> · {{ allocation.room_changed_at|timezone:"Asia/Kolkata"|date:"j M, g:i A" }} IST</p>
+            {% endif %}
+            <dl>
+                <dt>Room or building</dt><dd>{{ allocation.room }}</dd>
+                <dt>Seat</dt><dd>{{ allocation.seat }}</dd>
+                <dt>Report at</dt><dd>{{ exam.reports_at|time:"g:i A" }} IST</dd>
+                <dt>Exam starts</dt><dd>{{ exam.starts_at|time:"g:i A" }} IST</dd>
+            </dl>
+            {% if exam.instructions %}<p>{{ exam.instructions|linebreaksbr }}</p>{% endif %}
+        </article>
+        {% endwith %}
+    {% empty %}
+        <article class="future-panel"><p>No upcoming seating allocations have been published for you.</p></article>
+    {% endfor %}
+    </div>
+</section>
+{% endblock %}

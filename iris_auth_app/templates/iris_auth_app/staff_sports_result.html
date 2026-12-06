@@ -1,0 +1,20 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Publish Match Result | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Match result</h1><p>{{ match.event }} · {{ match.team_one }} vs {{ match.team_two }}</p></div>
+        <a class="secondary-btn" href="{% url 'staff_sports' %}">Back to Campus Sports</a>
+    </header>
+    <article class="future-panel">
+        <form method="post" class="form-grid">
+            {% csrf_token %}
+            {{ form.non_field_errors }}
+            {% for field in form %}
+            <div class="input-group">{{ field.label_tag }} {{ field }} {{ field.errors }}</div>
+            {% endfor %}
+            <div><button class="primary-btn" type="submit">Publish result</button></div>
+        </form>
+    </article>
+</section>
+{% endblock %}

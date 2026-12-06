@@ -12,7 +12,8 @@
     </header>
     <article class="future-panel">
         {% if mark_groups %}
-        <table style="width:100%; border-collapse: collapse;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Internal marks">
+        <table>
             <thead>
                 <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
                     <th style="padding:10px;">Subject</th>
@@ -33,7 +34,7 @@
                     <td style="padding:10px;">{{ mark.percentage }}%</td>
                 </tr>
                 {% endfor %}
-                <tr style="border-bottom:1px solid var(--campus-border); font-weight:700; background:#fafafa;">
+                <tr style="border-bottom:1px solid var(--campus-border); font-weight:700; background:var(--theme-inset);">
                     <td style="padding:10px;">{{ group.subject }}</td>
                     <td style="padding:10px;">Total / {{ group.status }}</td>
                     <td style="padding:10px;">{{ group.total_obtained|floatformat:"0" }}</td>
@@ -43,6 +44,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p>No internal marks available yet.</p>
         {% endif %}

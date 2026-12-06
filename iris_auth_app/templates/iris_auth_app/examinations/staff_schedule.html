@@ -1,0 +1,41 @@
+{% extends 'iris_auth_app/base.html' %}
+{% block title %}Schedule Examinations | SmartCampus{% endblock %}
+{% block content %}
+<section class="dashboard-shell">
+    <header class="dashboard-header">
+        <div><h1>Examinations</h1><p>Schedule exam dates and reporting times. All times are in IST.</p></div>
+        {% if perms.iris_auth_app.manage_exam_seating %}
+        <a href="{% url 'exam_office' %}" class="secondary-btn">Open Exam Office</a>
+        {% endif %}
+    </header>
+    <div class="portal-split">
+        <article class="future-panel">
+            <h2>Schedule an examination</h2>
+            <p>Students see their exam details after the Exam Office publishes their seating assignments.</p>
+            <form method="post" class="form-grid">
+                {% csrf_token %}
+                {{ form.non_field_errors }}
+                {% for field in form %}
+                <div class="input-group">{{ field.label_tag }}{{ field }}{{ field.errors }}</div>
+                {% endfor %}
+                <div><button type="submit" class="primary-btn">Schedule exam</button></div>
+            </form>
+        </article>
+        <article class="future-panel">
+            <h2>Upcoming examinations</h2>
+            {% for exam in exams %}
+            <section class="staff-trial-roster">
+                <h3>{{ exam.subject_code }} · {{ exam.subject }}</h3>
+                <p>{{ exam.date|date:"j M Y" }} · {{ exam.starts_at|time:"g:i A" }} IST</p>
+                <p>Report at {{ exam.reports_at|time:"g:i A" }} IST · {% if exam.published_at %}Seating published{% else %}Awaiting seating{% endif %}</p>
+                {% if perms.iris_auth_app.manage_exam_seating %}
+                <a href="{% url 'exam_office_seating' exam.pk %}" class="text-link">Manage seating</a>
+                {% endif %}
+            </section>
+            {% empty %}
+            <p>No upcoming examinations have been scheduled.</p>
+            {% endfor %}
+        </article>
+    </div>
+</section>
+{% endblock %}

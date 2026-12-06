@@ -9,8 +9,31 @@ from .models import (
     IrisTemplate,
     IrisUser,
     PaymentRecord,
+    SportsRegistration,
+    SportsTrial,
     TimetableEntry,
 )
+
+
+class SportsRosterInline(admin.TabularInline):
+    model = SportsRegistration
+    fields = readonly_fields = ('student', 'registered_at')
+    can_delete = False
+    extra = 0
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+
+@admin.register(SportsTrial)
+class SportsTrialAdmin(admin.ModelAdmin):
+    list_display = ('sport', 'date', 'starts_at', 'venue', 'signup_deadline', 'capacity')
+    list_filter = ('date', 'beginners_welcome')
+    search_fields = ('sport', 'venue')
+    inlines = (SportsRosterInline,)
+
+    def get_inline_instances(self, request, obj=None):
+        return super().get_inline_instances(request, obj) if obj else []
 
 
 class IrisTemplateInline(admin.StackedInline):

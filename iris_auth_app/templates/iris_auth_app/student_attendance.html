@@ -8,11 +8,56 @@
             <h1>Attendance</h1>
             <p>{{ academic_context.department_label }} | {{ academic_context.semester_label }} | {{ academic_context.section_label }} attendance for {{ user.display_name|default:user.username }}.</p>
         </div>
-        <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
+        <div class="cta-row">
+            <a href="{% url 'student_on_duty' %}" class="primary-btn">Apply for On Duty</a>
+            <a href="{% url 'dashboard' %}" class="secondary-btn">Back to Dashboard</a>
+        </div>
     </header>
+    {% if has_planner_records %}
+    <article class="future-panel" aria-labelledby="attendance-planner-heading">
+        <h2 id="attendance-planner-heading">Attendance Recovery Planner</h2>
+        <p>Find out how many classes you need to attend and see what happens if you miss a few.</p>
+        <form method="get" action="{% url 'student_attendance' %}#attendance-plan">
+            <div class="form-grid attendance-planner-fields">
+                {% for field in planner %}
+                <div class="input-group">
+                    {{ field.label_tag }}
+                    {{ field }}
+                    {{ field.errors }}
+                </div>
+                {% endfor %}
+            </div>
+            <p>Enter the number of classes you expect to have left in this subject.</p>
+            <button type="submit" class="primary-btn">Calculate my plan</button>
+        </form>
+        <div id="attendance-plan">
+            {% if projection %}
+            <h3>{{ projection.record.subject }}</h3>
+            <p>{{ projection.record.attended }} of {{ projection.record.total }} classes attended{% if projection.record.is_demo %} (demo data){% endif %}.</p>
+            {% if projection.streak is None %}
+            <p>With an absence already recorded, future attendance cannot bring the total to 100%.</p>
+            {% elif projection.streak == 0 %}
+            <p>You already meet your {{ projection.target }}% target.</p>
+            {% else %}
+            <p>Attend the next <strong>{{ projection.streak }} class{{ projection.streak|pluralize:"es" }}</strong> in a row to reach {{ projection.target }}%.</p>
+            {% endif %}
+            <h3>What if I miss class?</h3>
+            <p><strong>{{ projection.projected|floatformat:2 }}%</strong> with your planned absences, compared with <strong>{{ projection.perfect|floatformat:2 }}%</strong> if you attend every upcoming class.</p>
+            {% if projection.can_reach %}
+            <p>{% if projection.hits_target %}Your scenario meets the target.{% else %}Your scenario falls below the target.{% endif %}
+                You can miss up to <strong>{{ projection.can_miss }}</strong> of those classes and still meet it.</p>
+            {% else %}
+            <p>You cannot reach {{ projection.target }}% within this many classes, even with perfect attendance.</p>
+            {% endif %}
+            {% elif planner.errors %}
+            <p>Check the highlighted fields and calculate again.</p>
+            {% endif %}
+        </div>
+    </article>
+    {% endif %}
     <article class="future-panel">
         {% if records %}
-        <div style="overflow-x:auto;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Attendance records">
             <table style="width:100%; border-collapse: collapse;">
                 <thead>
                     <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">

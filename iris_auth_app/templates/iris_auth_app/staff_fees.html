@@ -45,7 +45,7 @@
     <p class="fee-summary-note">Summary totals use the same fee records as the rows for the selected semester.</p>
 
     <article class="future-panel">
-        <div style="overflow-x:auto;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Student fees">
             <table style="width:100%; border-collapse: collapse;">
                 <thead>
                     <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
@@ -88,7 +88,7 @@
                     {% endfor %}
                 </tbody>
                 <tfoot>
-                    <tr style="border-top:2px solid var(--campus-border); font-weight:700; background:#fafafa;">
+                    <tr style="border-top:2px solid var(--campus-border); font-weight:700; background:var(--theme-inset);">
                         <td style="padding:10px;">Summary</td>
                         <td style="padding:10px;">{{ summary.total_students }} students</td>
                         <td style="padding:10px;">-</td>
@@ -114,7 +114,7 @@
             </div>
         </header>
         {% if payment_history %}
-        <div style="overflow-x:auto;">
+        <div class="portal-table-scroll" tabindex="0" role="region" aria-label="Fee records">
             <table style="width:100%; border-collapse: collapse;">
                 <thead>
                     <tr style="text-align:left; border-bottom:1px solid var(--campus-border);">
@@ -134,7 +134,7 @@
                         <td style="padding:10px;">{{ payment.amount }}</td>
                         <td style="padding:10px;">{{ payment.mode }}</td>
                         <td style="padding:10px;">{{ payment.receipt_no|default:"-" }}</td>
-                        <td style="padding:10px;">{{ payment.recorded_by.display_name|default:payment.recorded_by.username|default:"Imported" }}</td>
+                        <td style="padding:10px;">{% if payment.recorded_by %}{{ payment.recorded_by.display_name|default:payment.recorded_by.username }}{% else %}Imported{% endif %}</td>
                     </tr>
                     {% endfor %}
                 </tbody>
