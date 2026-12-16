@@ -1713,7 +1713,11 @@ def student_fees(request):
         raise PermissionDenied
     from .fees import build_semester_rows, load_fee_config
     config = load_fee_config()
-    fee_data = build_semester_rows(request.user, config)
+    fee_data = build_semester_rows(
+        request.user,
+        config,
+        current_semester=getattr(request.user, 'semester', None),
+    )
     return render(
         request,
         'iris_auth_app/student_fees.html',

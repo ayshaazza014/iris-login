@@ -59,10 +59,15 @@ def _find_student_entry(config, user):
     return None
 
 
-def build_semester_rows(user, config):
+def build_semester_rows(user, config, *, current_semester=None):
     per_semester = int(config.get('perSemester', DEFAULT_PER_SEMESTER))
     entry = _find_student_entry(config, user) or {}
-    current_semester = int(entry.get('current_semester', 1) or 1)
+    if current_semester is None:
+        current_semester = entry.get('current_semester', 1)
+    try:
+        current_semester = max(int(current_semester or 1), 1)
+    except (TypeError, ValueError):
+        current_semester = 1
     payments = entry.get('payments', [])
 
     paid_by_sem = {}

@@ -1598,3 +1598,30 @@ class FacialFeaturesAndMultimodalTests(TestCase):
         self.assertTrue(res_sample['iris_detected'])
         self.assertGreaterEqual(len(res_sample['irises']), 1)
 
+
+class StudentFeesSemesterTests(TestCase):
+    def test_fee_page_uses_logged_in_student_semester(self):
+        student = IrisUser.objects.create_user(
+            username='fee-student-sem-5',
+            display_name='Fee Student',
+            student_id='FEE-5',
+            department='CSE',
+            semester='5',
+            section='A',
+        )
+        self.client.force_login(student)
+
+        with patch(
+            'iris_auth_app.fees.load_fee_config',
+            return_value={'perSemester': 100000, 'students': []},
+        ):
+            response = self.client.get('/fees/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context['fee_data']['current_semester'], 5)
+        self.assertEqual(
+            [row['semester'] for row in response.context['rows']],
+            [1, 2, 3, 4, 5],
+        )
+        self.assertContains(response, 'Current Semester')
+
